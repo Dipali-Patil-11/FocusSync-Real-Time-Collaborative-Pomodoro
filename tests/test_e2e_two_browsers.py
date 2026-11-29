@@ -9,13 +9,19 @@ def run_two_browser_verification():
     print("STARTING REAL TWO-BROWSER NOTIFICATION & SOUND TEST")
     print("==================================================")
 
-    # 1. Health check
-    res = requests.get(f"{SERVER_URL}/api/health")
+    # 1. Health check & fetch CSRF token
+    http = requests.Session()
+    res = http.get(f"{SERVER_URL}/api/health")
     assert res.status_code == 200
     print(f"[OK] Server Health Check Passed: {res.json()}")
 
+    me_res = http.get(f"{SERVER_URL}/api/auth/me")
+    assert me_res.status_code == 200
+    csrf_token = http.cookies.get("csrf_token") or me_res.json().get("data", {}).get("csrf_token", "")
+    csrf_headers = {"X-CSRF-Token": csrf_token}
+
     # 2. Browser 1 creates session as Dipali
-    res_create = requests.post(f"{SERVER_URL}/api/sessions/create", json={"username": "Dipali"})
+    res_create = http.post(f"{SERVER_URL}/api/sessions/create", json={"username": "Dipali"}, headers=csrf_headers)
     assert res_create.status_code == 201
     create_data = res_create.json()["data"]
     session_code = create_data["session_code"]
