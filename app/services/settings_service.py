@@ -13,7 +13,7 @@ class SettingsService:
             self.repo.save_settings(settings)
         return settings
 
-    def update_settings(self, session_code: str, focus_min: int, short_break_min: int, long_break_min: int, long_break_interval: int = 4, auto_start: bool = False, sound_enabled: bool = True) -> tuple[bool, str, SessionSettings]:
+    def update_settings(self, session_code: str, focus_min: int, short_break_min: int, long_break_min: int, long_break_interval: int = 4, auto_start: bool = True, sound_enabled: bool = True) -> tuple[bool, str, SessionSettings]:
         valid, msg = validate_duration(focus_min, "Focus duration")
         if not valid:
             return False, msg, None

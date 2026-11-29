@@ -109,7 +109,11 @@ window.TimerRenderer = {
             this.soundPlayed = true;
             const sessionCode = document.querySelector('.session-container')?.dataset.sessionCode;
             if (sessionCode && window.SocketClient) {
-                window.SocketClient.emit('timer_complete', { session_code: sessionCode });
+                window.SocketClient.emit('timer_complete', {
+                    session_code: sessionCode,
+                    mode: this.timerState.mode,
+                    target_end_time: this.timerState.target_end_time
+                });
             }
         }
 
@@ -120,6 +124,12 @@ window.TimerRenderer = {
         
         if (this.clockEl) this.clockEl.textContent = formattedTime;
         document.title = `${formattedTime} - ${this.timerState.mode.replace('_', ' ')} | FocusSync`;
+
+        // Toggle distraction-free running mode when timer is active
+        const sessionContainer = document.querySelector('.session-container');
+        if (sessionContainer) {
+            sessionContainer.classList.toggle('timer-running-zen', this.timerState.status === 'RUNNING');
+        }
 
         // Update Mode Badge
         if (this.modeBadge) {

@@ -8,10 +8,11 @@ from app.utilities.constants import TimerMode, TimerStatus
 
 class TimerService:
     _active_run_participants: Dict[str, Set[str]] = {}
+    _class_lock = threading.RLock()
 
     def __init__(self, repository: BaseRepository):
         self.repo = repository
-        self._lock = threading.RLock()
+        self._lock = TimerService._class_lock
 
     def snapshot_run_participants(self, session_code: str):
         with self._lock:
@@ -95,6 +96,8 @@ class TimerService:
             timer = self.get_or_create_timer(session_code)
             now = time.time()
 
+            TimerService._active_run_participants.pop(session_code, None)
+
             timer.status = TimerStatus.IDLE.value
             timer.remaining_seconds = timer.duration
             timer.started_at = None
@@ -104,7 +107,13 @@ class TimerService:
             saved = self.repo.save_timer(timer)
             return True, "Timer reset", saved
 
-    def complete_timer(self, session_code: str, settings: Optional[SessionSettings] = None) -> Tuple[bool, str, TimerState, str, str, bool]:
+    def complete_timer(
+        self,
+        session_code: str,
+        settings: Optional[SessionSettings] = None,
+        expected_mode: Optional[str] = None,
+        expected_target_end_time: Optional[float] = None
+    ) -> Tuple[bool, str, TimerState, str, str, bool]:
         """
         Authoritative timer completion logic.
         Returns (success, message, timer_state, completed_mode, next_mode, auto_started).
@@ -117,6 +126,13 @@ class TimerService:
             timer = self.repo.get_timer(session_code)
             if not timer:
                 timer = self.get_or_create_timer(session_code, settings)
+
+            # Prevent duplicate completions from multiple concurrent clients
+            if expected_mode is not None and timer.mode != expected_mode:
+                return False, "Timer mode already transitioned", timer, timer.mode, timer.mode, False
+            if expected_target_end_time is not None:
+                if timer.target_end_time is None or abs(timer.target_end_time - float(expected_target_end_time)) > 0.01:
+                    return False, "Timer run already completed or changed", timer, timer.mode, timer.mode, False
 
             completed_mode = timer.mode
             completed_duration = timer.duration
@@ -224,6 +240,8 @@ class TimerService:
             timer = self.get_or_create_timer(session_code, settings)
             if new_mode not in [TimerMode.FOCUS.value, TimerMode.SHORT_BREAK.value, TimerMode.LONG_BREAK.value]:
                 return False, "Invalid mode", timer
+
+            TimerService._active_run_participants.pop(session_code, None)
 
             duration_mins = 25
             if settings:

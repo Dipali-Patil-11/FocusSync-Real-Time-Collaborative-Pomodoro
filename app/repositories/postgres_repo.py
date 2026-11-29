@@ -153,7 +153,7 @@ class PostgresRepository(BaseRepository):
             return None
         
         p.is_online = bool(is_online)
-        if sid is not None:
+        if sid is not None or not is_online:
             p.sid = sid
         p.last_seen = datetime.utcnow().isoformat()
         
@@ -177,6 +177,7 @@ class PostgresRepository(BaseRepository):
                     return Participant(
                         participant_token=row['participant_token'],
                         session_code=row['session_code'],
+                        user_id=row.get('user_id'),
                         username=row['username'],
                         slot=row['slot'],
                         is_online=bool(row['is_online']),

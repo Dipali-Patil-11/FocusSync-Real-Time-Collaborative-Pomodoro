@@ -50,14 +50,14 @@
             <!-- Left Hero Section -->
             <div class="col-lg-6 pe-lg-5">
                 <div class="hero-badge mb-3">
-                    <span class="badge-dot"></span> Realtime Collaboration for Two
+                    <span class="badge-dot"></span> Realtime Collaborative Focus
                 </div>
                 <h1 class="hero-title fw-bold mb-3">
                     Focus together.<br>
                     <span class="text-orange">Stay in sync.</span>
                 </h1>
                 <p class="hero-desc mb-4 text-secondary-custom">
-                    Share a synchronized Pomodoro timer with another participant. Start together, take breaks together, stay accountable.
+                    Share a synchronized Pomodoro timer with your focus group. Start together, take breaks together, stay accountable.
                 </p>
                 
                 <div class="hero-features d-flex flex-column gap-3 mb-4">
@@ -77,7 +77,7 @@
                         <div class="feature-icon-wrapper">
                             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
                         </div>
-                        <span>Dedicated two-person focus sessions</span>
+                        <span>Collaborative focus sessions (up to 5 participants)</span>
                     </div>
                 </div>
             </div>
@@ -219,9 +219,10 @@ document.addEventListener('DOMContentLoaded', async function() {
         const container = document.getElementById('auth-nav-container');
         if (res.success && res.data && res.data.authenticated) {
             const user = res.data.user;
+            const safeName = window.escapeHtml ? window.escapeHtml(user.username) : user.username;
             container.innerHTML = `
                 <div class="d-flex align-items-center gap-2">
-                    <span class="badge bg-input border-custom text-orange rounded-pill px-3 py-1-5">${user.username}</span>
+                    <span class="badge bg-input border-custom text-orange rounded-pill px-3 py-1-5">${safeName}</span>
                     <a href="/dashboard" class="btn btn-sm btn-outline-custom">Dashboard</a>
                     <a href="/history" class="btn btn-sm btn-outline-custom">History</a>
                     <button id="btn-logout" class="btn btn-sm btn-outline-custom">Logout</button>

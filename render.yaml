@@ -14,11 +14,13 @@ services:
       - key: DATABASE_HOST
         sync: false
       - key: DATABASE_PORT
-        value: "3306"
+        value: "5432"
       - key: DATABASE_USER
         sync: false
       - key: DATABASE_PASSWORD
         sync: false
       - key: DATABASE_NAME
-        value: focussync_db
+        value: postgres
+      - key: DATABASE_SSLMODE
+        value: require
     healthCheckPath: /api/health

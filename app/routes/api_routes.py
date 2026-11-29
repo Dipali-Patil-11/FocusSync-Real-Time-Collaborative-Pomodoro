@@ -146,8 +146,8 @@ def get_user_history():
     if not user_id:
         return jsonify({"success": False, "message": "Authentication required"}), 401
 
-    limit = request.args.get('limit', 50, type=int)
-    offset = request.args.get('offset', 0, type=int)
+    limit = max(1, min(request.args.get('limit', 50, type=int) or 50, 100))
+    offset = max(0, request.args.get('offset', 0, type=int) or 0)
 
     repo = get_repository()
     history_service = HistoryService(repo)

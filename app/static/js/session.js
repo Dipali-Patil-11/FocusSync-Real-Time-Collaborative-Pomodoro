@@ -18,8 +18,21 @@ window.SessionManager = {
         window.TimerRenderer.init();
         window.ModalController.init();
         
+        this.loadAuthNav();
         this.bindEvents();
         this.connectAndJoin();
+    },
+
+    loadAuthNav: async function() {
+        const navEl = document.getElementById('session-auth-nav');
+        if (!navEl || !window.ApiClient) return;
+        const res = await window.ApiClient.getMe();
+        if (res && res.success && res.data && res.data.authenticated) {
+            navEl.innerHTML = `
+                <a href="/dashboard" class="btn btn-sm btn-outline-custom">Dashboard</a>
+                <a href="/history" class="btn btn-sm btn-outline-custom">History</a>
+            `;
+        }
     },
 
     connectAndJoin: function() {
@@ -240,7 +253,8 @@ window.SessionManager = {
 
         container.innerHTML = '';
         participants.forEach(p => {
-            const initial = p.username.charAt(0).toUpperCase();
+            const safeUsername = window.escapeHtml ? window.escapeHtml(p.username) : p.username;
+            const initial = window.escapeHtml ? window.escapeHtml(p.username.charAt(0).toUpperCase()) : p.username.charAt(0).toUpperCase();
             const isMe = p.participant_token === this.participantToken;
             const onlineClass = p.is_online ? 'connected' : 'disconnected';
             const onlineText = p.is_online ? 'Online' : 'Offline';
@@ -254,7 +268,7 @@ window.SessionManager = {
                     </div>
                     <div>
                         <div class="fw-semibold small text-primary-custom d-flex align-items-center gap-2">
-                            ${p.username}
+                            ${safeUsername}
                             ${isMe ? '<span class="badge bg-input border-custom text-orange extra-small">You</span>' : ''}
                         </div>
                         <div class="text-secondary-custom extra-small d-flex align-items-center gap-1.5 mt-0.5">

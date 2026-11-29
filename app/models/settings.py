@@ -7,7 +7,7 @@ class SessionSettings:
     short_break_duration: int = 5   # in minutes
     long_break_duration: int = 15  # in minutes
     long_break_interval: int = 4   # completed focus sessions before long break
-    auto_start: bool = False
+    auto_start: bool = True
     sound_enabled: bool = True
 
     def to_dict(self):

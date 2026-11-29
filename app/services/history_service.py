@@ -66,7 +66,7 @@ class HistoryService:
         return [e.to_dict() for e in entries]
 
     def get_user_dashboard(self, user_id: str) -> Dict[str, Any]:
-        entries = self.repo.get_user_history(user_id, limit=50, offset=0)
+        entries = self.repo.get_user_history(user_id, limit=10000, offset=0)
         
         total_focus_sessions = sum(e.focus_sessions_completed for e in entries)
         total_focus_time_seconds = sum(e.focus_time_seconds for e in entries)

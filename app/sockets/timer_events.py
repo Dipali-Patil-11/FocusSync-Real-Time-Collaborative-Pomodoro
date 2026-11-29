@@ -38,7 +38,8 @@ def register_timer_events(socketio):
 
     @socketio.on('timer_start')
     def handle_timer_start(data):
-        session_code = data.get('session_code', '').upper()
+        data = data or {}
+        session_code = (data.get('session_code') or '').upper()
         if not session_code:
             return
         repo = get_repository()
@@ -51,7 +52,8 @@ def register_timer_events(socketio):
 
     @socketio.on('timer_pause')
     def handle_timer_pause(data):
-        session_code = data.get('session_code', '').upper()
+        data = data or {}
+        session_code = (data.get('session_code') or '').upper()
         if not session_code:
             return
         repo = get_repository()
@@ -62,7 +64,8 @@ def register_timer_events(socketio):
 
     @socketio.on('timer_resume')
     def handle_timer_resume(data):
-        session_code = data.get('session_code', '').upper()
+        data = data or {}
+        session_code = (data.get('session_code') or '').upper()
         if not session_code:
             return
         repo = get_repository()
@@ -75,7 +78,8 @@ def register_timer_events(socketio):
 
     @socketio.on('timer_reset')
     def handle_timer_reset(data):
-        session_code = data.get('session_code', '').upper()
+        data = data or {}
+        session_code = (data.get('session_code') or '').upper()
         if not session_code:
             return
         repo = get_repository()
@@ -86,7 +90,8 @@ def register_timer_events(socketio):
 
     @socketio.on('timer_skip')
     def handle_timer_skip(data):
-        session_code = data.get('session_code', '').upper()
+        data = data or {}
+        session_code = (data.get('session_code') or '').upper()
         if not session_code:
             return
         repo = get_repository()
@@ -100,7 +105,8 @@ def register_timer_events(socketio):
 
     @socketio.on('timer_change_mode')
     def handle_timer_change_mode(data):
-        session_code = data.get('session_code', '').upper()
+        data = data or {}
+        session_code = (data.get('session_code') or '').upper()
         new_mode = data.get('mode')
         if not session_code or not new_mode:
             return
@@ -115,7 +121,8 @@ def register_timer_events(socketio):
 
     @socketio.on('timer_complete')
     def handle_timer_complete(data):
-        session_code = data.get('session_code', '').upper()
+        data = data or {}
+        session_code = (data.get('session_code') or '').upper()
         if not session_code:
             return
         repo = get_repository()
@@ -123,7 +130,14 @@ def register_timer_events(socketio):
         timer_service = TimerService(repo)
 
         settings = settings_service.get_or_create_settings(session_code)
-        success, msg, timer, completed_mode, next_mode, auto_started = timer_service.complete_timer(session_code, settings)
+        success, msg, timer, completed_mode, next_mode, auto_started = timer_service.complete_timer(
+            session_code,
+            settings,
+            expected_mode=data.get('mode'),
+            expected_target_end_time=data.get('target_end_time')
+        )
+        if not success:
+            return
 
         comp_notification = get_complete_notification_payload(completed_mode)
         emit('timer_completed_notification', comp_notification, to=session_code)
@@ -137,7 +151,8 @@ def register_timer_events(socketio):
 
     @socketio.on('settings_updated')
     def handle_settings_updated(data):
-        session_code = data.get('session_code', '').upper()
+        data = data or {}
+        session_code = (data.get('session_code') or '').upper()
         if not session_code:
             return
         
@@ -145,7 +160,7 @@ def register_timer_events(socketio):
         short_b = data.get('short_break_duration', 5)
         long_b = data.get('long_break_duration', 15)
         long_b_interval = data.get('long_break_interval', 4)
-        auto_start = data.get('auto_start', False)
+        auto_start = data.get('auto_start', True)
         sound = data.get('sound_enabled', True)
 
         repo = get_repository()

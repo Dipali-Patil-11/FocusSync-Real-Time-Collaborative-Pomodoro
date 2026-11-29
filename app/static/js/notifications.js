@@ -1,3 +1,9 @@
+window.escapeHtml = function(value) {
+    const div = document.createElement('div');
+    div.textContent = value == null ? '' : String(value);
+    return div.innerHTML;
+};
+
 window.NotificationManager = {
     processedEvents: new Set(),
     audioCtx: null,
@@ -171,14 +177,17 @@ window.NotificationManager = {
         toastEl.className = 'toast toast-custom show mb-2';
         toastEl.style.borderLeft = `4px solid ${accentColor}`;
 
+        const safeTitle = window.escapeHtml(title);
+        const safeMessage = window.escapeHtml(message);
+
         toastEl.innerHTML = `
             <div class="d-flex align-items-center p-3 gap-3">
                 <div class="toast-icon-box" style="color: ${accentColor}">
                     ${iconSvg}
                 </div>
                 <div class="flex-fill">
-                    <div class="fw-bold small text-primary-custom mb-0.5">${title}</div>
-                    <div class="extra-small text-secondary-custom">${message}</div>
+                    <div class="fw-bold small text-primary-custom mb-0.5">${safeTitle}</div>
+                    <div class="extra-small text-secondary-custom">${safeMessage}</div>
                 </div>
                 <button type="button" class="btn-close p-1 ms-auto" data-bs-dismiss="toast" aria-label="Close"></button>
             </div>

@@ -10,7 +10,8 @@ def register_session_events(socketio):
 
     @socketio.on('join_session')
     def handle_join_session(data):
-        session_code = data.get('session_code', '').upper()
+        data = data or {}
+        session_code = (data.get('session_code') or '').upper()
         username = data.get('username')
         participant_token = data.get('participant_token')
 
@@ -62,24 +63,26 @@ def register_session_events(socketio):
         })
 
         # Broadcast participant_joined to others in session ONLY (include_self=False)
+        clean_username = result['participant']['username']
         emit('participant_joined', {
             'event_id': str(uuid.uuid4()),
             'participant_id': p_token,
-            'username': username,
+            'username': clean_username,
             'session_code': session_code,
             'participant': result['participant'],
             'max_participants': updated_state.get('max_participants', 5),
             'participants': updated_state['participants'],
-            'title': f"{username} joined the focus session",
-            'message': f"{username} joined the focus session"
+            'title': f"{clean_username} joined the focus session",
+            'message': f"{clean_username} joined the focus session"
         }, to=session_code, include_self=False)
 
-        logger.info(f"Socket {request.sid} ({username}) joined session {session_code}")
+        logger.info(f"Socket {request.sid} ({clean_username}) joined session {session_code}")
 
     @socketio.on('leave_session')
     def handle_leave_session(data):
+        data = data or {}
         participant_token = data.get('participant_token')
-        session_code = data.get('session_code', '').upper()
+        session_code = (data.get('session_code') or '').upper()
 
         if not participant_token:
             return
@@ -109,7 +112,8 @@ def register_session_events(socketio):
 
     @socketio.on('request_sync')
     def handle_request_sync(data):
-        session_code = data.get('session_code', '').upper()
+        data = data or {}
+        session_code = (data.get('session_code') or '').upper()
         if not session_code:
             return
         repo = get_repository()

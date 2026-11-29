@@ -1,12 +1,12 @@
 # FocusSync — Real-Time Collaborative Pomodoro Session
 
-A real-time collaborative Pomodoro timer that helps two people focus together and stay synchronized.
+A real-time collaborative Pomodoro timer that helps groups of up to 5 participants focus together and stay synchronized.
 
 ## 🌐 Live Demo
 
 **[🚀 Open FocusSync](https://focussync-real-time-collaborative.onrender.com/)** — Click here to explore the web app.
 
-FocusSync is a real-time collaborative Pomodoro web application built for exactly two users. It allows two participants on different devices/networks to join a dedicated session and share one synchronized Pomodoro timer with instant controls (start, pause, resume, reset, skip, mode switching, custom duration settings, visual toast notifications, and synthesized sound tones).
+FocusSync is a real-time collaborative Pomodoro web application for up to 5 participants per session. It allows participants on different devices/networks to join a dedicated session and share one synchronized Pomodoro timer with instant controls (start, pause, resume, reset, skip, mode switching, smart Pomodoro cycle progression, focus progress tracking, custom duration settings, light/dark theme toggle, optional user accounts with personal dashboard & session history, visual toast notifications, and synthesized sound tones).
 
 - **GitHub Repository**: [https://github.com/Dipali-Patil-11/FocusSync-Real-Time-Collaborative-Pomodoro.git](https://github.com/Dipali-Patil-11/FocusSync-Real-Time-Collaborative-Pomodoro.git)
 
@@ -34,11 +34,14 @@ FocusSync is a real-time collaborative Pomodoro web application built for exactl
 
 FocusSync provides a shared, accountable focus environment for study collaborators, pair programmers, and remote teammates.
 
-- **Strict 2-Participant Capacity**: Exactly 2 participants per session. Any 3rd participant attempting to join receives a clear "Session Capacity Reached" notification.
+- **Up to 5-Participant Capacity with Slot Recycling**: Up to 5 participants per session (slots 1–5). Any 6th participant attempting to join receives a clear "Session Capacity Reached" notification, and freed slots are recycled when participants leave.
+- **Smart Pomodoro Cycle & Focus Progress Tracker**: Tracks focus sessions, current cycle progress, total focus time, and completed cycles; automatically starts Short Break (or Long Break after the configured `long_break_interval`, default 4) directly when a Focus session finishes.
+- **Distraction-Free Running Mode**: When the timer starts running, surrounding panels, headers, and secondary controls disappear so participants see only the countdown ring and Pause control.
+- **Optional Accounts, Dashboard & History**: Users can collaborate as guests or register/login for a personal focus dashboard (`/dashboard`) and session history (`/history`), protected by double-submit CSRF tokens.
 - **Server-Authoritative Timer**: The server controls master timestamps (`started_at`, `target_end_time`, `duration`, `remaining_seconds`, `completed_sessions`), eliminating clock drift between devices.
 - **Client-Side Smooth Rendering**: Clients calculate remaining time locally using server time offset calculations (`server_offset = (server_time * 1000) - Date.now()`), rendering smooth 60fps countdowns and SVG progress animations without spamming 1-second socket events.
-- **Instant Synchronization**: Any action (start, pause, reset, skip, mode change, settings save) taken by one participant is broadcast instantly to the other participant via Socket.IO.
-- **Dynamic Origin Invites**: Share links and WebSockets use `window.location.origin` dynamically over HTTPS/HTTP without hardcoded `localhost` dependencies.
+- **Instant Synchronization**: Any action (start, pause, reset, skip, mode change, settings save) taken by one participant is broadcast instantly to all session participants via Socket.IO.
+- **Dynamic Origin Invites & Theme Toggle**: Share links and WebSockets use `window.location.origin` dynamically, and a light/dark theme toggle persists user preference.
 
 ---
 
@@ -49,8 +52,8 @@ The project uses consistent, professional terminology across user interface text
 | Concept | Primary Term | Description / Examples |
 | :--- | :--- | :--- |
 | **Workspace Unit** | **Session** | Replaces old "Room" concept (`SessionService`, `/session/<code>`, `SessionManager`, `session.html`) |
-| **User** | **Participant** | People connected to a shared focus session (Max 2 per session) |
-| **Session Type** | **Dedicated Session** | Controlled-access 2-person shared focus environment |
+| **User** | **Participant** | People connected to a shared focus session (Max 5 per session) |
+| **Session Type** | **Dedicated Session** | Controlled-access multi-person shared focus environment |
 | **Identifier** | **Session Code** | 6-character alphanumeric code used for joining (`session_code`) |
 | **Share Action** | **Invite to Session** | Share link & copy code actions |
 | **Limit Warning** | **Session Capacity Reached** | Replaces old "Room Full" notification when session capacity is reached |
@@ -87,37 +90,43 @@ FocusSync/
 ├── app/
 │   ├── __init__.py          # Flask application factory & SocketIO setup
 │   ├── config.py            # Environment configuration & defaults
-│   ├── models/              # Dataclasses (Session, Participant, TimerState, SessionSettings)
+│   ├── models/              # Dataclasses (Session, Participant, TimerState, SessionSettings, User, UserSessionHistory)
 │   │   ├── session.py
 │   │   ├── participant.py
 │   │   ├── timer.py
-│   │   └── settings.py
+│   │   ├── settings.py
+│   │   ├── user.py
+│   │   └── history.py
 │   ├── repositories/        # Repository pattern (Base, MemoryRepo, PostgresRepo)
 │   │   ├── base.py
 │   │   ├── memory_repo.py
 │   │   ├── postgres_repo.py # PostgreSQL / Supabase repository implementation
 │   │   └── mysql_repo.py    # Backwards-compatible alias to PostgresRepository
 │   ├── services/            # Core business logic
+│   │   ├── auth_service.py
+│   │   ├── history_service.py
 │   │   ├── session_service.py
 │   │   ├── timer_service.py
 │   │   ├── presence_service.py
 │   │   └── settings_service.py
 │   ├── routes/              # HTTP Page & REST API routes
-│   │   ├── main_routes.py   # /, /session/<session_code>
-│   │   └── api_routes.py    # /api/health, /api/sessions
+│   │   ├── main_routes.py   # /, /dashboard, /history, /session/<session_code>
+│   │   └── api_routes.py    # /api/health, /api/auth/*, /api/user/*, /api/sessions/*
 │   ├── sockets/             # Socket.IO real-time event handlers
 │   │   ├── session_events.py
 │   │   ├── timer_events.py
 │   │   └── presence_events.py
 │   ├── utilities/           # Helpers & infrastructure
 │   │   ├── db.py            # Database mode detector & logger
-│   │   ├── validators.py    # Username, session code & duration validators
-│   │   ├── constants.py     # TimerMode & TimerStatus Enums
+│   │   ├── validators.py    # Username, session code, duration & interval validators
+│   │   ├── constants.py     # TimerMode, TimerStatus Enums & capacity constants
 │   │   └── logger.py        # Structured logging setup
 │   ├── templates/           # Jinja2 HTML templates
-│   │   ├── base.html        # Main document layout & CDNs
-│   │   ├── index.html       # Landing page (Hero + Create/Join card)
-│   │   └── session.html     # Active Session UI (Timer, Participants, Modals)
+│   │   ├── base.html        # Main document layout, theme anti-flash & CDNs
+│   │   ├── index.html       # Landing page (Hero, Create/Join card & Auth modals)
+│   │   ├── dashboard.html   # Personal focus dashboard
+│   │   ├── history.html     # User session history view
+│   │   └── session.html     # Active Session UI (Timer, Focus Progress, Participants, Modals)
 │   └── static/
 │       ├── css/             # Vanilla CSS design system
 │       │   ├── style.css
@@ -130,16 +139,26 @@ FocusSync/
 │           ├── timer.js
 │           ├── session.js
 │           ├── modal.js
-│           └── notifications.js
-├── database/                # PostgreSQL / Supabase schema & initializer
+│           ├── notifications.js
+│           └── theme.js
+├── database/                # PostgreSQL / Supabase schema, migrations & initializer
 │   ├── schema.sql
-│   └── init_db.py
+│   ├── init_db.py
+│   └── migrations/
+│       ├── 004_add_focus_tracker_fields.sql
+│       ├── 005_add_users_and_history.sql
+│       └── 006_default_auto_start_true.sql
 ├── tests/                   # Automated Pytest & E2E test scripts
 │   ├── test_models.py
 │   ├── test_sessions.py
 │   ├── test_timer.py
 │   ├── test_routes.py
 │   ├── test_sockets.py
+│   ├── test_phase2_pomodoro_cycle.py
+│   ├── test_phase3_multi_participant.py
+│   ├── test_phase4_focus_tracker.py
+│   ├── test_phase5_auth_and_history.py
+│   ├── test_bugfixes_regression.py
 │   ├── test_postgres_persistence.py
 │   └── test_e2e_two_browsers.py
 ├── Dockerfile & docker-compose.yml
@@ -250,6 +269,12 @@ Services started:
 
 ### REST API Endpoints
 - `GET /api/health`: Healthcheck & database status (`Supabase PostgreSQL` or `In-Memory Fallback`)
+- `POST /api/auth/register`: Register a new user account
+- `POST /api/auth/login`: Authenticate with username/email & password
+- `POST /api/auth/logout`: Log out current user
+- `GET /api/auth/me`: Return authenticated user & CSRF token
+- `GET /api/user/dashboard`: Fetch personal focus summary & recent sessions
+- `GET /api/user/history`: Fetch paginated session history (`limit`, `offset`)
 - `POST /api/sessions/create`: Create a new session with username
 - `POST /api/sessions/join`: Join an existing session code with username
 - `GET /api/sessions/<code>`: Fetch current session state and participant metadata
@@ -308,4 +333,4 @@ DATABASE_SSLMODE=require
 
 ## Known Limitations
 
-- Maximum session capacity is strictly capped at **2 participants** by design. Additional participants will be rejected with a `session_capacity_reached` status message.
+- Maximum session capacity is capped at **5 participants** by design. Additional participants will be rejected with a `session_capacity_reached` status message.

@@ -436,3 +436,36 @@
     background-color: var(--color-accent);
     border-color: var(--color-accent);
 }
+
+/* Distraction-Free Running Mode ("Disappear everything when timer starts") */
+.session-container.timer-running-zen .navbar-session,
+.session-container.timer-running-zen .notification-pill-wrapper,
+.session-container.timer-running-zen .mode-indicator-wrapper,
+.session-container.timer-running-zen #timer-status,
+.session-container.timer-running-zen .session-counter-wrapper,
+.session-container.timer-running-zen #btn-timer-reset,
+.session-container.timer-running-zen #btn-timer-skip,
+.session-container.timer-running-zen #session-side-column {
+    display: none !important;
+}
+
+.session-container.timer-running-zen .timer-card {
+    background-color: transparent !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+}
+
+.session-container.timer-running-zen .timer-display-wrapper {
+    width: clamp(220px, min(58vw, 46vh), 330px);
+    height: clamp(220px, min(58vw, 46vh), 330px);
+}
+
+.session-container.timer-running-zen #btn-timer-toggle {
+    opacity: 0.78;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.session-container.timer-running-zen #btn-timer-toggle:hover,
+.session-container.timer-running-zen #btn-timer-toggle:focus-visible {
+    opacity: 1;
+}

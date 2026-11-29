@@ -57,7 +57,7 @@ class MemoryRepository(BaseRepository):
             participant = self._participants.get(participant_token)
             if participant:
                 participant.is_online = is_online
-                if sid is not None:
+                if sid is not None or not is_online:
                     participant.sid = sid
                 participant.last_seen = datetime.utcnow().isoformat()
                 return participant

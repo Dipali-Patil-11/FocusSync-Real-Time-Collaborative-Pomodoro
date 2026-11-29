@@ -11,7 +11,7 @@
                 <div class="brand-logo-icon">
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                         <circle cx="12" cy="12" r="10"></circle>
-                        <polyline points="12 6 12 16 14"></polyline>
+                        <polyline points="12 6 12 12 16 14"></polyline>
                     </svg>
                 </div>
                 <span class="brand-name h6 mb-0 fw-bold">FocusSync</span>
@@ -66,7 +66,7 @@
             </div>
             <div class="col-6 col-md-3">
                 <div class="card-custom p-3.5 text-center">
-                    <div class="text-secondary-custom extra-small text-uppercase tracking-wider mb-1">Rooms Joined</div>
+                    <div class="text-secondary-custom extra-small text-uppercase tracking-wider mb-1">Sessions Joined</div>
                     <div class="fs-2 fw-bold font-monospace text-primary-custom" id="dash-rooms-count">0</div>
                 </div>
             </div>
@@ -113,10 +113,11 @@ document.addEventListener('DOMContentLoaded', async function() {
     const user = meRes.data.user;
     document.getElementById('welcome-user-text').textContent = `Welcome back, ${user.username}! Here is your focus summary.`;
 
+    const safeName = window.escapeHtml ? window.escapeHtml(user.username) : user.username;
     const navContainer = document.getElementById('auth-nav-container');
     navContainer.innerHTML = `
         <div class="d-flex align-items-center gap-2">
-            <span class="badge bg-input border-custom text-orange rounded-pill px-3 py-1-5">${user.username}</span>
+            <span class="badge bg-input border-custom text-orange rounded-pill px-3 py-1-5">${safeName}</span>
             <button id="btn-logout" class="btn btn-sm btn-outline-custom">Logout</button>
         </div>
     `;
@@ -144,11 +145,12 @@ document.addEventListener('DOMContentLoaded', async function() {
             tbody.innerHTML = d.recent_sessions.map(s => {
                 const sMins = Math.floor((s.focus_time_seconds || 0) / 60);
                 const joinedDate = s.joined_at ? new Date(s.joined_at).toLocaleString() : '-';
+                const esc = window.escapeHtml || (v => String(v ?? ''));
                 return `
                     <tr>
-                        <td class="font-monospace fw-bold text-orange">${s.session_code}</td>
-                        <td><span class="badge bg-input border-custom ${s.role === 'CREATOR' ? 'text-orange' : 'text-secondary-custom'}">${s.role}</span></td>
-                        <td class="small text-secondary-custom">${joinedDate}</td>
+                        <td class="font-monospace fw-bold text-orange">${esc(s.session_code)}</td>
+                        <td><span class="badge bg-input border-custom ${s.role === 'CREATOR' ? 'text-orange' : 'text-secondary-custom'}">${esc(s.role)}</span></td>
+                        <td class="small text-secondary-custom">${esc(joinedDate)}</td>
                         <td class="font-monospace">${s.focus_sessions_completed || 0}</td>
                         <td class="font-monospace">${sMins}m</td>
                         <td class="font-monospace">${s.cycles_completed || 0}</td>
@@ -156,7 +158,7 @@ document.addEventListener('DOMContentLoaded', async function() {
                 `;
             }).join('');
         } else {
-            tbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-secondary-custom">No focus sessions recorded yet. Join or create a room to get started!</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-secondary-custom">No focus sessions recorded yet. Join or create a session to get started!</td></tr>`;
         }
     }
 });
