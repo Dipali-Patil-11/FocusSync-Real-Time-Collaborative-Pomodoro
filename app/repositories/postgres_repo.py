@@ -7,7 +7,7 @@ from app.models.session import Session
 from app.models.participant import Participant
 from app.models.timer import TimerState
 from app.models.settings import SessionSettings
-from app.models.user import User
+from app.models.user import User, PasswordResetToken
 from app.models.history import UserSessionHistory
 
 class PostgresRepository(BaseRepository):
@@ -300,13 +300,27 @@ class PostgresRepository(BaseRepository):
             conn.close()
 
     # User operations
+    def _row_to_user(self, row: dict) -> User:
+        return User(
+            user_id=row['user_id'],
+            username=row['username'],
+            email=row['email'],
+            phone_number=row.get('phone_number'),
+            password_hash=row['password_hash'],
+            is_active=bool(row['is_active']),
+            created_at=str(row['created_at']),
+            updated_at=str(row['updated_at']),
+            last_login_at=str(row['last_login_at']) if row.get('last_login_at') else None
+        )
+
     def create_user(self, user: User) -> User:
         sql = """
-            INSERT INTO users (user_id, username, email, password_hash, is_active, created_at, updated_at, last_login_at)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+            INSERT INTO users (user_id, username, email, phone_number, password_hash, is_active, created_at, updated_at, last_login_at)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
             ON CONFLICT (user_id) DO UPDATE SET
             username = EXCLUDED.username,
             email = EXCLUDED.email,
+            phone_number = EXCLUDED.phone_number,
             password_hash = EXCLUDED.password_hash,
             is_active = EXCLUDED.is_active,
             updated_at = EXCLUDED.updated_at,
@@ -316,7 +330,7 @@ class PostgresRepository(BaseRepository):
         try:
             with conn.cursor() as cursor:
                 cursor.execute(sql, (
-                    user.user_id, user.username, user.email, user.password_hash,
+                    user.user_id, user.username, user.email, user.phone_number, user.password_hash,
                     user.is_active, user.created_at, user.updated_at, user.last_login_at
                 ))
             return user
@@ -330,18 +344,7 @@ class PostgresRepository(BaseRepository):
             with conn.cursor(row_factory=dict_row) as cursor:
                 cursor.execute(sql, (user_id,))
                 row = cursor.fetchone()
-                if row:
-                    return User(
-                        user_id=row['user_id'],
-                        username=row['username'],
-                        email=row['email'],
-                        password_hash=row['password_hash'],
-                        is_active=bool(row['is_active']),
-                        created_at=str(row['created_at']),
-                        updated_at=str(row['updated_at']),
-                        last_login_at=str(row['last_login_at']) if row.get('last_login_at') else None
-                    )
-            return None
+                return self._row_to_user(row) if row else None
         finally:
             conn.close()
 
@@ -352,18 +355,7 @@ class PostgresRepository(BaseRepository):
             with conn.cursor(row_factory=dict_row) as cursor:
                 cursor.execute(sql, (email,))
                 row = cursor.fetchone()
-                if row:
-                    return User(
-                        user_id=row['user_id'],
-                        username=row['username'],
-                        email=row['email'],
-                        password_hash=row['password_hash'],
-                        is_active=bool(row['is_active']),
-                        created_at=str(row['created_at']),
-                        updated_at=str(row['updated_at']),
-                        last_login_at=str(row['last_login_at']) if row.get('last_login_at') else None
-                    )
-            return None
+                return self._row_to_user(row) if row else None
         finally:
             conn.close()
 
@@ -374,23 +366,83 @@ class PostgresRepository(BaseRepository):
             with conn.cursor(row_factory=dict_row) as cursor:
                 cursor.execute(sql, (username,))
                 row = cursor.fetchone()
-                if row:
-                    return User(
-                        user_id=row['user_id'],
-                        username=row['username'],
-                        email=row['email'],
-                        password_hash=row['password_hash'],
-                        is_active=bool(row['is_active']),
-                        created_at=str(row['created_at']),
-                        updated_at=str(row['updated_at']),
-                        last_login_at=str(row['last_login_at']) if row.get('last_login_at') else None
-                    )
+                return self._row_to_user(row) if row else None
+        finally:
+            conn.close()
+
+    def get_user_by_phone(self, phone_number: str) -> Optional[User]:
+        if not phone_number:
             return None
+        sql = "SELECT * FROM users WHERE phone_number = %s"
+        conn = self._get_connection()
+        try:
+            with conn.cursor(row_factory=dict_row) as cursor:
+                cursor.execute(sql, (phone_number,))
+                row = cursor.fetchone()
+                return self._row_to_user(row) if row else None
         finally:
             conn.close()
 
     def update_user(self, user: User) -> User:
         return self.create_user(user)
+
+    # Password Reset operations
+    def save_password_reset(self, reset_token: PasswordResetToken) -> PasswordResetToken:
+        sql = """
+            INSERT INTO password_resets (reset_id, user_id, channel, target, code_hash, expires_at, attempts, used_at, created_at)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+            ON CONFLICT (reset_id) DO UPDATE SET
+            attempts = EXCLUDED.attempts,
+            used_at = EXCLUDED.used_at
+        """
+        conn = self._get_connection()
+        try:
+            with conn.cursor() as cursor:
+                cursor.execute(sql, (
+                    reset_token.reset_id, reset_token.user_id, reset_token.channel,
+                    reset_token.target, reset_token.code_hash, reset_token.expires_at,
+                    reset_token.attempts, reset_token.used_at, reset_token.created_at
+                ))
+            return reset_token
+        finally:
+            conn.close()
+
+    def get_latest_password_reset(self, user_id: str) -> Optional[PasswordResetToken]:
+        sql = """
+            SELECT * FROM password_resets
+            WHERE user_id = %s AND used_at IS NULL
+            ORDER BY created_at DESC
+            LIMIT 1
+        """
+        conn = self._get_connection()
+        try:
+            with conn.cursor(row_factory=dict_row) as cursor:
+                cursor.execute(sql, (user_id,))
+                row = cursor.fetchone()
+                if row:
+                    return PasswordResetToken(
+                        reset_id=row['reset_id'],
+                        user_id=row['user_id'],
+                        channel=row['channel'],
+                        target=row['target'],
+                        code_hash=row['code_hash'],
+                        expires_at=float(row['expires_at']),
+                        attempts=int(row['attempts']),
+                        used_at=str(row['used_at']) if row.get('used_at') else None,
+                        created_at=str(row['created_at'])
+                    )
+            return None
+        finally:
+            conn.close()
+
+    def invalidate_user_password_resets(self, user_id: str) -> None:
+        sql = "UPDATE password_resets SET used_at = %s WHERE user_id = %s AND used_at IS NULL"
+        conn = self._get_connection()
+        try:
+            with conn.cursor() as cursor:
+                cursor.execute(sql, (datetime.utcnow().isoformat(), user_id))
+        finally:
+            conn.close()
 
     def clear_user_id_from_participants(self, user_id: str) -> List[str]:
         sql_sel = "SELECT DISTINCT session_code FROM participants WHERE user_id = %s"

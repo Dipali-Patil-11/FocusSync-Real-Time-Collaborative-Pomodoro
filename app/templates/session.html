@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 
 {% block title %}Focus Session {{ session_code }} — FocusSync{% endblock %}
+{% block robots %}<meta name="robots" content="noindex, nofollow">{% endblock %}
 
 {% block content %}
 <div class="session-container min-vh-100 d-flex flex-column" data-session-code="{{ session_code }}" data-max-participants="5">

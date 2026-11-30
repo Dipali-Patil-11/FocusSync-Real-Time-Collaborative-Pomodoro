@@ -43,3 +43,32 @@ def validate_interval(interval: int, field_name: str = "Long break interval") ->
     except (ValueError, TypeError):
         return False, f"Invalid value for {field_name}."
 
+
+def normalize_phone_number(phone: str) -> str:
+    """Normalize mobile number by stripping spaces, dashes, and parentheses."""
+    if not phone or not isinstance(phone, str):
+        return ""
+    cleaned = re.sub(r'[\s\-\(\)]+', '', phone.strip())
+    if cleaned.startswith('00'):
+        cleaned = '+' + cleaned[2:]
+    return cleaned
+
+
+def validate_phone_number(phone: str) -> tuple[bool, str]:
+    """Validate an international or local mobile number (10 to 15 digits, optional leading +)."""
+    cleaned = normalize_phone_number(phone)
+    if not cleaned:
+        return False, "Mobile number is required."
+    if not re.match(r'^\+?[0-9]{10,15}$', cleaned):
+        return False, "Mobile number must contain 10 to 15 digits (e.g. +919876543210 or 9876543210)."
+    return True, cleaned
+
+
+def validate_email(email: str) -> tuple[bool, str]:
+    if not email or not isinstance(email, str):
+        return False, "Email address is required."
+    cleaned = email.strip().lower()
+    if not re.match(r'^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$', cleaned):
+        return False, "Invalid email address format."
+    return True, cleaned
+

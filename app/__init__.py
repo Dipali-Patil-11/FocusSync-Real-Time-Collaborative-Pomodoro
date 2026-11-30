@@ -3,6 +3,7 @@ from flask_socketio import SocketIO
 from werkzeug.middleware.proxy_fix import ProxyFix
 from app.config import Config
 from app.utilities.db import init_db
+from app.utilities.logger import logger
 from app.routes.main_routes import main_bp
 from app.routes.api_routes import api_bp
 from app.sockets.session_events import register_session_events
@@ -17,6 +18,17 @@ def create_app(config_class=Config):
 
     # Wrap WSGI app with ProxyFix for production reverse proxies (HTTPS headers)
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
+
+    if not app.config.get('DEBUG') and app.config.get('SECRET_KEY') == Config.DEFAULT_INSECURE_SECRET:
+        logger.warning("SECRET_KEY is using the default fallback value. Set a strong SECRET_KEY env var in production.")
+
+    @app.after_request
+    def add_security_headers(response):
+        response.headers.setdefault('X-Content-Type-Options', 'nosniff')
+        response.headers.setdefault('X-Frame-Options', 'SAMEORIGIN')
+        response.headers.setdefault('Referrer-Policy', 'strict-origin-when-cross-origin')
+        response.headers.setdefault('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
+        return response
 
     # Initialize repository/DB
     init_db(config_class)

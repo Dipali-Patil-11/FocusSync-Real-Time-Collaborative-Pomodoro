@@ -81,11 +81,28 @@ class BaseRepository(ABC):
         pass
 
     @abstractmethod
+    def get_user_by_phone(self, phone_number: str) -> Optional[any]:
+        pass
+
+    @abstractmethod
     def update_user(self, user) -> Optional[any]:
         pass
 
     @abstractmethod
     def clear_user_id_from_participants(self, user_id: str) -> List[str]:
+        pass
+
+    # Password Reset operations
+    @abstractmethod
+    def save_password_reset(self, reset_token) -> Optional[any]:
+        pass
+
+    @abstractmethod
+    def get_latest_password_reset(self, user_id: str) -> Optional[any]:
+        pass
+
+    @abstractmethod
+    def invalidate_user_password_resets(self, user_id: str) -> None:
         pass
 
     # History operations

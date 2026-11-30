@@ -1,10 +1,11 @@
--- FocusSync PostgreSQL / Supabase Schema
+-- FocusSync PostgreSQL / Supabase Schema (Idempotent for fresh & existing databases)
 
 -- Users table
 CREATE TABLE IF NOT EXISTS users (
     user_id VARCHAR(64) PRIMARY KEY,
     username VARCHAR(50) UNIQUE NOT NULL,
     email VARCHAR(255) UNIQUE NOT NULL,
+    phone_number VARCHAR(20) UNIQUE NULL,
     password_hash VARCHAR(255) NOT NULL,
     is_active BOOLEAN DEFAULT TRUE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
@@ -12,8 +13,34 @@ CREATE TABLE IF NOT EXISTS users (
     last_login_at TIMESTAMP WITH TIME ZONE NULL
 );
 
+ALTER TABLE users ADD COLUMN IF NOT EXISTS phone_number VARCHAR(20) NULL;
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname IN ('uk_users_phone_number', 'users_phone_number_key')
+    ) THEN
+        ALTER TABLE users ADD CONSTRAINT uk_users_phone_number UNIQUE (phone_number);
+    END IF;
+END $$;
+
 CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
 CREATE INDEX IF NOT EXISTS idx_users_username ON users(username);
+CREATE INDEX IF NOT EXISTS idx_users_phone_number ON users(phone_number);
+
+-- Password Resets table
+CREATE TABLE IF NOT EXISTS password_resets (
+    reset_id VARCHAR(64) PRIMARY KEY,
+    user_id VARCHAR(64) NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    channel VARCHAR(10) NOT NULL DEFAULT 'email',
+    target VARCHAR(255) NOT NULL,
+    code_hash VARCHAR(255) NOT NULL,
+    expires_at DOUBLE PRECISION NOT NULL,
+    attempts INT NOT NULL DEFAULT 0,
+    used_at TIMESTAMP WITH TIME ZONE NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_password_resets_user_id ON password_resets(user_id);
 
 -- Sessions table
 CREATE TABLE IF NOT EXISTS sessions (
@@ -25,6 +52,19 @@ CREATE TABLE IF NOT EXISTS sessions (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
+
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS session_id VARCHAR(36);
+UPDATE sessions SET session_id = md5(random()::text || clock_timestamp()::text) WHERE session_id IS NULL;
+ALTER TABLE sessions ALTER COLUMN session_id SET NOT NULL;
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname IN ('uk_sessions_session_id', 'sessions_session_id_key')
+    ) THEN
+        ALTER TABLE sessions ADD CONSTRAINT uk_sessions_session_id UNIQUE (session_id);
+    END IF;
+END $$;
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS creator_user_id VARCHAR(64) NULL REFERENCES users(user_id) ON DELETE SET NULL;
 
 -- Participants table (Max 5 per session)
 CREATE TABLE IF NOT EXISTS participants (
@@ -39,6 +79,7 @@ CREATE TABLE IF NOT EXISTS participants (
     last_seen TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
+ALTER TABLE participants ADD COLUMN IF NOT EXISTS user_id VARCHAR(64) NULL REFERENCES users(user_id) ON DELETE SET NULL;
 CREATE INDEX IF NOT EXISTS idx_participants_session_code ON participants(session_code);
 CREATE INDEX IF NOT EXISTS idx_participants_sid ON participants(sid);
 CREATE INDEX IF NOT EXISTS idx_participants_user_id ON participants(user_id);
@@ -59,6 +100,11 @@ CREATE TABLE IF NOT EXISTS timers (
     updated_at DOUBLE PRECISION NOT NULL
 );
 
+ALTER TABLE timers
+ADD COLUMN IF NOT EXISTS total_focus_sessions INT NOT NULL DEFAULT 0,
+ADD COLUMN IF NOT EXISTS total_completed_cycles INT NOT NULL DEFAULT 0,
+ADD COLUMN IF NOT EXISTS total_focus_time_seconds INT NOT NULL DEFAULT 0;
+
 -- Settings table
 CREATE TABLE IF NOT EXISTS settings (
     session_code VARCHAR(10) PRIMARY KEY REFERENCES sessions(session_code) ON DELETE CASCADE,
@@ -69,6 +115,9 @@ CREATE TABLE IF NOT EXISTS settings (
     auto_start BOOLEAN DEFAULT TRUE,
     sound_enabled BOOLEAN DEFAULT TRUE
 );
+
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS long_break_interval INT NOT NULL DEFAULT 4;
+ALTER TABLE settings ALTER COLUMN auto_start SET DEFAULT TRUE;
 
 -- User Session History table
 CREATE TABLE IF NOT EXISTS user_session_history (

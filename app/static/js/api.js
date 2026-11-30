@@ -34,10 +34,15 @@ window.ApiClient = {
         return await this.request('/api/auth/me');
     },
 
-    register: async function(username, email, password) {
+    register: async function(username, email, password, phoneNumber = null) {
         return await this.request('/api/auth/register', {
             method: 'POST',
-            body: JSON.stringify({ username, email, password })
+            body: JSON.stringify({
+                username,
+                email,
+                password,
+                phone_number: phoneNumber || null
+            })
         });
     },
 
@@ -45,6 +50,20 @@ window.ApiClient = {
         return await this.request('/api/auth/login', {
             method: 'POST',
             body: JSON.stringify({ username_or_email: usernameOrEmail, password })
+        });
+    },
+
+    forgotPassword: async function(identifier, channel = 'auto') {
+        return await this.request('/api/auth/forgot-password', {
+            method: 'POST',
+            body: JSON.stringify({ identifier, channel })
+        });
+    },
+
+    resetPassword: async function(identifier, code, newPassword) {
+        return await this.request('/api/auth/reset-password', {
+            method: 'POST',
+            body: JSON.stringify({ identifier, code, new_password: newPassword })
         });
     },
 

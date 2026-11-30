@@ -16,6 +16,7 @@ class MemoryRepository(BaseRepository):
         self._settings: Dict[str, SessionSettings] = {}      # key: session_code
         self._users: Dict[str, any] = {}                     # key: user_id
         self._history: Dict[str, any] = {}                   # key: history_id
+        self._password_resets: Dict[str, any] = {}           # key: reset_id
 
     def create_session(self, session: Session) -> Session:
         with self._lock:
@@ -121,10 +122,43 @@ class MemoryRepository(BaseRepository):
                     return u
             return None
 
+    def get_user_by_phone(self, phone_number: str):
+        with self._lock:
+            if not phone_number:
+                return None
+            for u in self._users.values():
+                if u.phone_number and u.phone_number == phone_number:
+                    return u
+            return None
+
     def update_user(self, user):
         with self._lock:
             self._users[user.user_id] = user
             return user
+
+    # Password Reset operations
+    def save_password_reset(self, reset_token):
+        with self._lock:
+            self._password_resets[reset_token.reset_id] = reset_token
+            return reset_token
+
+    def get_latest_password_reset(self, user_id: str):
+        with self._lock:
+            entries = [
+                r for r in self._password_resets.values()
+                if r.user_id == user_id and r.used_at is None
+            ]
+            if not entries:
+                return None
+            entries.sort(key=lambda r: r.created_at, reverse=True)
+            return entries[0]
+
+    def invalidate_user_password_resets(self, user_id: str) -> None:
+        with self._lock:
+            now_iso = datetime.utcnow().isoformat()
+            for r in self._password_resets.values():
+                if r.user_id == user_id and r.used_at is None:
+                    r.used_at = now_iso
 
     def clear_user_id_from_participants(self, user_id: str) -> List[str]:
         with self._lock:

@@ -4,8 +4,15 @@ from dotenv import load_dotenv
 load_dotenv()
 
 class Config:
-    SECRET_KEY = os.environ.get('SECRET_KEY', 'focussync-secret-key-super-secure-2026')
+    DEFAULT_INSECURE_SECRET = 'focussync-secret-key-super-secure-2026'
+    SECRET_KEY = os.environ.get('SECRET_KEY', DEFAULT_INSECURE_SECRET)
     DEBUG = os.environ.get('FLASK_DEBUG', 'False').lower() in ('true', '1', 't')
+    PUBLIC_BASE_URL = os.environ.get('PUBLIC_BASE_URL', '')
+
+    # Cookie security
+    SESSION_COOKIE_HTTPONLY = True
+    SESSION_COOKIE_SAMESITE = 'Lax'
+    SESSION_COOKIE_SECURE = os.environ.get('SESSION_COOKIE_SECURE', 'False').lower() in ('true', '1', 't')
     
     # PostgreSQL / Supabase Database configuration
     DB_HOST = os.environ.get('DATABASE_HOST') or os.environ.get('POSTGRES_HOST') or os.environ.get('MYSQL_HOST', '')
@@ -24,6 +31,19 @@ class Config:
     
     # SocketIO CORS configuration
     SOCKETIO_CORS_ORIGINS = os.environ.get('SOCKETIO_CORS_ORIGINS', '*')
+
+    # Email (SMTP) configuration for password reset
+    SMTP_HOST = os.environ.get('SMTP_HOST', '')
+    SMTP_PORT = int(os.environ.get('SMTP_PORT', 587))
+    SMTP_USER = os.environ.get('SMTP_USER', '')
+    SMTP_PASSWORD = os.environ.get('SMTP_PASSWORD', '')
+    SMTP_FROM = os.environ.get('SMTP_FROM', '')
+    SMTP_USE_TLS = os.environ.get('SMTP_USE_TLS', 'True').lower() in ('true', '1', 't')
+
+    # SMS (Twilio) configuration for mobile password reset
+    TWILIO_ACCOUNT_SID = os.environ.get('TWILIO_ACCOUNT_SID', '')
+    TWILIO_AUTH_TOKEN = os.environ.get('TWILIO_AUTH_TOKEN', '')
+    TWILIO_FROM_NUMBER = os.environ.get('TWILIO_FROM_NUMBER', '')
     
     # Defaults
     DEFAULT_FOCUS_MINUTES = 25

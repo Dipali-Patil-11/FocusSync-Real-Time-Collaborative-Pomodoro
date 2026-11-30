@@ -20,4 +20,4 @@ EXPOSE 5000
 ENV PORT=5000
 ENV FLASK_DEBUG=False
 
-CMD ["python", "run.py"]
+CMD ["sh", "-c", "gunicorn --worker-class gthread --workers 1 --threads 16 --timeout 120 --bind 0.0.0.0:${PORT:-5000} run:app"]

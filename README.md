@@ -1,336 +1,336 @@
-# FocusSync — Real-Time Collaborative Pomodoro Session
+# FocusSync — Real-Time Collaborative Pomodoro Platform
 
-A real-time collaborative Pomodoro timer that helps groups of up to 5 participants focus together and stay synchronized.
+FocusSync is a production-ready, real-time collaborative Pomodoro timer built for up to **5 simultaneous participants** per session. Participants on different devices and networks share one server-authoritative Pomodoro timer with instant Socket.IO synchronization, automatic break transitions, distraction-free running mode, real-time focus progress tracking, optional user accounts with personal dashboard/history, email/SMS password recovery, and light/dark themes.
 
-## 🌐 Live Demo
+---
 
-**[🚀 Open FocusSync](https://focussync-real-time-collaborative.onrender.com/)** — Click here to explore the web app.
+## Hosted Website & Hosting Details
 
-FocusSync is a real-time collaborative Pomodoro web application for up to 5 participants per session. It allows participants on different devices/networks to join a dedicated session and share one synchronized Pomodoro timer with instant controls (start, pause, resume, reset, skip, mode switching, smart Pomodoro cycle progression, focus progress tracking, custom duration settings, light/dark theme toggle, optional user accounts with personal dashboard & session history, visual toast notifications, and synthesized sound tones).
+- **Live Hosted URL**: [https://focussync-real-time-collaborative.onrender.com/](https://focussync-real-time-collaborative.onrender.com/)
+- **Source Repository**: [https://github.com/Dipali-Patil-11/FocusSync-Real-Time-Collaborative-Pomodoro.git](https://github.com/Dipali-Patil-11/FocusSync-Real-Time-Collaborative-Pomodoro.git)
+- **Where It Is Hosted**:
+  - **Web Application Server**: **Render Web Service** (Python + Gunicorn `gthread` worker, configured via `render.yaml` and `Procfile`, health check at `/api/health`)
+  - **Production Database**: **Supabase PostgreSQL** (PostgreSQL 15+ connected over TLS via `psycopg[binary]`, auto-initialized and upgraded on startup via `database/schema.sql`)
+  - **Local / Development Storage**: Automatic thread-safe **In-Memory Fallback** (`MemoryRepository`) when `DATABASE_HOST` is omitted in local dev (`FLASK_DEBUG=True`)
 
-- **GitHub Repository**: [https://github.com/Dipali-Patil-11/FocusSync-Real-Time-Collaborative-Pomodoro.git](https://github.com/Dipali-Patil-11/FocusSync-Real-Time-Collaborative-Pomodoro.git)
+> **Hosting Note**: Render's free tier spins down services after inactivity (causing a brief `"APPLICATION LOADING / SERVICE WAKING UP"` cold-start screen). For always-on public production and best Google ranking, deploy on a paid always-on instance (e.g., Render Starter, Railway, or a Docker VPS behind Cloudflare) with a custom domain (`PUBLIC_BASE_URL`).
 
 ---
 
 ## Table of Contents
-1. [Project Overview & Key Highlights](#project-overview--key-highlights)
-2. [Terminology & Naming Standard](#terminology--naming-standard)
-3. [Features](#features)
-4. [Technology Stack](#technology-stack)
-5. [Architecture](#architecture)
-6. [Local Setup & Quick Start](#local-setup--quick-start)
-7. [Real-Time Notifications & Sound System](#real-time-notifications--sound-system)
-8. [Database Setup & In-Memory Fallback](#database-setup--in-memory-fallback)
-9. [Cloud & Render Deployment](#cloud--render-deployment)
-10. [Docker & Container Instructions](#docker--container-instructions)
-11. [API Endpoints & Socket.IO Events](#api-endpoints--socketio-events)
-12. [Automated & End-to-End Testing](#automated--end-to-end-testing)
-13. [Environment Variables](#environment-variables)
-14. [Known Limitations](#known-limitations)
 
----
-
-## Project Overview & Key Highlights
-
-FocusSync provides a shared, accountable focus environment for study collaborators, pair programmers, and remote teammates.
-
-- **Up to 5-Participant Capacity with Slot Recycling**: Up to 5 participants per session (slots 1–5). Any 6th participant attempting to join receives a clear "Session Capacity Reached" notification, and freed slots are recycled when participants leave.
-- **Smart Pomodoro Cycle & Focus Progress Tracker**: Tracks focus sessions, current cycle progress, total focus time, and completed cycles; automatically starts Short Break (or Long Break after the configured `long_break_interval`, default 4) directly when a Focus session finishes.
-- **Distraction-Free Running Mode**: When the timer starts running, surrounding panels, headers, and secondary controls disappear so participants see only the countdown ring and Pause control.
-- **Optional Accounts, Dashboard & History**: Users can collaborate as guests or register/login for a personal focus dashboard (`/dashboard`) and session history (`/history`), protected by double-submit CSRF tokens.
-- **Server-Authoritative Timer**: The server controls master timestamps (`started_at`, `target_end_time`, `duration`, `remaining_seconds`, `completed_sessions`), eliminating clock drift between devices.
-- **Client-Side Smooth Rendering**: Clients calculate remaining time locally using server time offset calculations (`server_offset = (server_time * 1000) - Date.now()`), rendering smooth 60fps countdowns and SVG progress animations without spamming 1-second socket events.
-- **Instant Synchronization**: Any action (start, pause, reset, skip, mode change, settings save) taken by one participant is broadcast instantly to all session participants via Socket.IO.
-- **Dynamic Origin Invites & Theme Toggle**: Share links and WebSockets use `window.location.origin` dynamically, and a light/dark theme toggle persists user preference.
-
----
-
-## Terminology & Naming Standard
-
-The project uses consistent, professional terminology across user interface text, file names, backend services, database models, and socket payload events:
-
-| Concept | Primary Term | Description / Examples |
-| :--- | :--- | :--- |
-| **Workspace Unit** | **Session** | Replaces old "Room" concept (`SessionService`, `/session/<code>`, `SessionManager`, `session.html`) |
-| **User** | **Participant** | People connected to a shared focus session (Max 5 per session) |
-| **Session Type** | **Dedicated Session** | Controlled-access multi-person shared focus environment |
-| **Identifier** | **Session Code** | 6-character alphanumeric code used for joining (`session_code`) |
-| **Share Action** | **Invite to Session** | Share link & copy code actions |
-| **Limit Warning** | **Session Capacity Reached** | Replaces old "Room Full" notification when session capacity is reached |
+1. [Features](#features)
+2. [Tools, Software & Tech Stack](#tools-software--tech-stack)
+3. [Project Structure (Which File Does What)](#project-structure-which-file-does-what)
+4. [How to Start Locally](#how-to-start-locally)
+5. [How to Run with Docker](#how-to-run-with-docker)
+6. [How to Deploy to Production (Render + Supabase + SEO)](#how-to-deploy-to-production-render--supabase--seo)
+7. [API Endpoints & Socket.IO Events](#api-endpoints--socketio-events)
+8. [Automated Testing](#automated-testing)
+9. [Environment Variables Reference](#environment-variables-reference)
 
 ---
 
 ## Features
 
-- **Landing Page**: Modern dark theme with hero explanation, key features list, and tabbed forms for creating or joining a session.
-- **Active Session Interface**: Clean layout with session code copy pill, real connection status badge, participant cards (with avatar initials and online/offline status dots), SVG timer circle, and session counters.
-- **Timer Modes**:
-  - **Focus Mode**: Default 25 minutes (Orange accent `#FF6B00`)
-  - **Short Break Mode**: Default 5 minutes (Green accent `#22C55E`)
-  - **Long Break Mode**: Default 15 minutes (Blue accent `#38BDF8`)
-- **Real-Time Notifications & Sound Tones**: Visual toast notifications and synthesized Web Audio API sound tones for session start, completion, participant join, and participant leave.
-- **Settings Modal**: Interactive duration adjustments (Focus 1–60m, Short Break 1–30m, Long Break 1–45m), auto-start transitions toggle, and per-user sound notifications toggle.
-- **Invite Modal**: Quick copy button for shareable invite URL (`https://.../session/<code>`) and 6-character session code.
+- **Multi-Participant Sessions (Up to 5 People)**:
+  - Dedicated 6-character session codes (`session_code`) and invite links (`https://<origin>/session/<code>`).
+  - Automatic slot assignment (`1–5`) with slot recycling when participants leave.
+  - Strict capacity enforcement (`409 FULL` / `session_capacity_reached` modal for a 6th joiner).
+- **Server-Authoritative Real-Time Timer**:
+  - Server stores master timestamps (`started_at`, `target_end_time`, `duration`, `remaining_seconds`).
+  - Clients render smooth 60fps countdowns and SVG progress rings using server clock offset synchronization.
+  - Duplicate `timer_complete` guard prevents multiple connected clients from double-completing the same run.
+- **Smart Pomodoro Cycle & Direct Break Auto-Start**:
+  - Automatically transitions `FOCUS` → `SHORT_BREAK`, and triggers `LONG_BREAK` after every `long_break_interval` focus sessions (default `4`, customizable `2–8` in Settings).
+  - `auto_start` defaults to `True` so breaks start running directly after each focus session (can be toggled per session in Settings).
+- **Distraction-Free Running Mode**:
+  - When the timer enters `RUNNING`, the header navbar, notification pill, mode badge, session counter, Reset/Skip buttons, and side column cards automatically disappear, leaving only the centered countdown ring and **Pause** button. Everything restores immediately on Pause or Reset.
+- **Focus Progress Tracker**:
+  - Tracks live `total_focus_sessions`, `completed_sessions` in the current cycle, `total_focus_time_seconds`, and `total_completed_cycles`.
+- **User Accounts, Personal Dashboard, History & Password Reset**:
+  - Guests can join and collaborate immediately without signing up; registered users also get `/dashboard` (aggregate focus stats + recent sessions) and `/history` (paginated history table).
+  - Optional mobile number (`phone_number`) on registration; login with **username, email, or mobile number**.
+  - **Forgot / Reset Password** via 6-digit verification code sent by **Email (SMTP)** or **Mobile SMS (Twilio)** (15-minute expiry, hashed OTP storage, 5-attempt lockout, generic non-enumerating responses).
+- **Notifications, Synthesized Audio & Theme System**:
+  - Web Audio API synthesized tones (no external MP3 files) + Bootstrap toast notifications with `event_id` deduplication and per-user sound toggle.
+  - Dark & Light theme switcher with anti-flash boot script and `localStorage` persistence.
+- **Production Security & SEO**:
+  - Double-submit cookie CSRF protection on mutating HTTP endpoints, sliding-window IP rate limiting, PBKDF2-SHA256 password hashing, security headers, `/robots.txt`, `/sitemap.xml`, canonical URLs, Open Graph/Twitter cards, `WebApplication` JSON-LD schema, and `noindex` on private/session routes.
 
 ---
 
-## Technology Stack
+## Tools, Software & Tech Stack
 
-- **Backend**: Python 3.11+, Flask 3.0+, Flask-SocketIO 5.3+, Psycopg 3 (`psycopg[binary]` 3.1+)
-- **Frontend**: HTML5, Vanilla CSS3 (Custom Dark Theme Design System), Vanilla JavaScript (Modular Architecture), Bootstrap 5, Socket.IO JavaScript Client 4.7+, SVG Ring
-- **Database**: Supabase PostgreSQL (PostgreSQL 15+) with Thread-Safe In-Memory Fallback
-- **Deployment**: Render Web Service, Supabase PostgreSQL, Docker
+| Layer | Tools & Software |
+| :--- | :--- |
+| **Language & Runtime** | Python 3.10+ (3.11 in Docker) |
+| **Web & Real-Time Framework** | Flask 3.0+, Flask-SocketIO 5.3+, `simple-websocket`, Werkzeug (`ProxyFix`, PBKDF2 hashing) |
+| **Production WSGI Server** | Gunicorn 21.2+ (`gthread` worker on Linux/Render/Docker) |
+| **Database & Driver** | PostgreSQL 15+ (Supabase in production), Psycopg 3 (`psycopg[binary]`), Thread-Safe `MemoryRepository` fallback |
+| **Frontend UI** | HTML5 (Jinja2), Vanilla CSS3 (custom design tokens), Vanilla JavaScript, Bootstrap 5.3.2, Socket.IO JS Client 4.7.4, SVG Ring, Web Audio API |
+| **Email & SMS Reset Delivery** | Python `smtplib` (SMTP TLS email), Twilio REST API (`urllib.request`, no extra SDK required) |
+| **Containerization & Hosting** | Docker, Docker Compose (`postgres:15-alpine`), Render (`render.yaml`, `Procfile`), Supabase |
+| **Testing** | Pytest 8+, `requests`, `python-socketio` |
 
 ---
 
-## Architecture
+## Project Structure (Which File Does What)
 
-```
+```text
 FocusSync/
+├── run.py                                  # App entry point; creates WSGI `app` & runs local SocketIO dev server
+├── requirements.txt                        # Python dependencies (Flask, SocketIO, Psycopg, Gunicorn on Linux, Pytest)
+├── Procfile                                # Platform process command using Gunicorn (`gthread`, 1 worker, 16 threads)
+├── render.yaml                             # Render Blueprint config (build/start commands, env vars, /api/health check)
+├── Dockerfile                              # Python 3.11-slim container image running Gunicorn
+├── docker-compose.yml                      # Local multi-container stack: `web` + `db` (postgres:15-alpine)
+├── .env.example                            # Template for environment variables (DB, SMTP, Twilio, SEO, cookies)
+├── .gitignore                              # Excludes venv, caches, .env, *.db
+├── README.md                               # Project documentation
+│
+├── database/
+│   ├── schema.sql                          # Idempotent PostgreSQL schema + safe ALTER/constraint upgrades for existing DBs
+│   └── init_db.py                          # Connects to PostgreSQL/Supabase on startup and executes schema.sql
+│
 ├── app/
-│   ├── __init__.py          # Flask application factory & SocketIO setup
-│   ├── config.py            # Environment configuration & defaults
-│   ├── models/              # Dataclasses (Session, Participant, TimerState, SessionSettings, User, UserSessionHistory)
-│   │   ├── session.py
-│   │   ├── participant.py
-│   │   ├── timer.py
-│   │   ├── settings.py
-│   │   ├── user.py
-│   │   └── history.py
-│   ├── repositories/        # Repository pattern (Base, MemoryRepo, PostgresRepo)
-│   │   ├── base.py
-│   │   ├── memory_repo.py
-│   │   ├── postgres_repo.py # PostgreSQL / Supabase repository implementation
-│   │   └── mysql_repo.py    # Backwards-compatible alias to PostgresRepository
-│   ├── services/            # Core business logic
-│   │   ├── auth_service.py
-│   │   ├── history_service.py
-│   │   ├── session_service.py
-│   │   ├── timer_service.py
-│   │   ├── presence_service.py
-│   │   └── settings_service.py
-│   ├── routes/              # HTTP Page & REST API routes
-│   │   ├── main_routes.py   # /, /dashboard, /history, /session/<session_code>
-│   │   └── api_routes.py    # /api/health, /api/auth/*, /api/user/*, /api/sessions/*
-│   ├── sockets/             # Socket.IO real-time event handlers
-│   │   ├── session_events.py
-│   │   ├── timer_events.py
-│   │   └── presence_events.py
-│   ├── utilities/           # Helpers & infrastructure
-│   │   ├── db.py            # Database mode detector & logger
-│   │   ├── validators.py    # Username, session code, duration & interval validators
-│   │   ├── constants.py     # TimerMode, TimerStatus Enums & capacity constants
-│   │   └── logger.py        # Structured logging setup
-│   ├── templates/           # Jinja2 HTML templates
-│   │   ├── base.html        # Main document layout, theme anti-flash & CDNs
-│   │   ├── index.html       # Landing page (Hero, Create/Join card & Auth modals)
-│   │   ├── dashboard.html   # Personal focus dashboard
-│   │   ├── history.html     # User session history view
-│   │   └── session.html     # Active Session UI (Timer, Focus Progress, Participants, Modals)
+│   ├── __init__.py                         # Flask app factory, ProxyFix, DB init, blueprints, SocketIO & security headers
+│   ├── config.py                           # Loads env vars (DB, SECRET_KEY, cookies, SMTP, Twilio, CORS, defaults)
+│   │
+│   ├── models/
+│   │   ├── session.py                      # `Session` dataclass & 6-character `generate_session_code()`
+│   │   ├── participant.py                  # `Participant` dataclass (slot 1–5, token, sid, user_id, online status)
+│   │   ├── timer.py                        # `TimerState` dataclass & server-authoritative remaining-time math
+│   │   ├── settings.py                     # `SessionSettings` dataclass (durations, interval, auto_start=True, sound)
+│   │   ├── user.py                         # `User` and `PasswordResetToken` dataclasses
+│   │   └── history.py                      # `UserSessionHistory` dataclass (per-user session/cycle metrics)
+│   │
+│   ├── repositories/
+│   │   ├── base.py                         # Abstract `BaseRepository` interface for storage backends
+│   │   ├── memory_repo.py                  # Thread-safe in-memory repository (`RLock`) for local dev & tests
+│   │   └── postgres_repo.py                # PostgreSQL / Supabase repository implementation via `psycopg`
+│   │
+│   ├── services/
+│   │   ├── session_service.py              # Session creation, joining, reconnection, 5-seat capacity & slot recycling
+│   │   ├── timer_service.py                # Shared class-locked timer lifecycle, Pomodoro cycle & tracker updates
+│   │   ├── presence_service.py             # Online/offline participant presence tracking by token & socket SID
+│   │   ├── settings_service.py             # Validates & persists session durations, intervals, and preferences
+│   │   ├── auth_service.py                 # Registration, login (username/email/phone), forgot & reset password OTP logic
+│   │   ├── reset_delivery_service.py       # Sends 6-digit password reset codes via SMTP Email or Twilio SMS
+│   │   └── history_service.py              # Records user joins/leaves, credits focus runs, aggregates dashboard stats
+│   │
+│   ├── routes/
+│   │   ├── main_routes.py                  # HTML pages (`/`, `/dashboard`, `/history`, `/session/<code>`) + `/robots.txt`, `/sitemap.xml`
+│   │   └── api_routes.py                   # REST JSON APIs (`/api/health`, `/api/auth/*`, `/api/user/*`, `/api/sessions/*`), CSRF & rate limits
+│   │
+│   ├── sockets/
+│   │   ├── session_events.py               # SocketIO handlers: `join_session`, `leave_session`, `request_sync`
+│   │   ├── timer_events.py                 # SocketIO handlers: start, pause, resume, reset, skip, mode, complete, settings
+│   │   └── presence_events.py              # SocketIO `connect` and `disconnect` offline presence broadcasts
+│   │
+│   ├── utilities/
+│   │   ├── constants.py                    # `TimerMode`, `TimerStatus` enums & `MAX_PARTICIPANTS = 5`
+│   │   ├── db.py                           # Selects PostgreSQL or In-Memory repository on startup (`get_repository`)
+│   │   ├── logger.py                       # Structured stdout logger setup
+│   │   ├── rate_limiter.py                 # Thread-safe sliding-window IP rate limiter decorator
+│   │   └── validators.py                   # Input validators for username, email, mobile number, session code, durations
+│   │
+│   ├── templates/
+│   │   ├── base.html                       # Shared HTML shell, anti-flash theme boot, SEO/OG meta tags, CDN assets
+│   │   ├── index.html                      # Landing page (Create/Join session, Login/Register/Forgot Password modals, FAQ, JSON-LD)
+│   │   ├── session.html                    # Active session workspace (Timer ring, Focus Progress, Participants, Settings & Invite modals)
+│   │   ├── dashboard.html                  # Authenticated user focus metrics & recent sessions summary
+│   │   └── history.html                    # Authenticated user paginated session history table
+│   │
 │   └── static/
-│       ├── css/             # Vanilla CSS design system
-│       │   ├── style.css
-│       │   ├── components.css
-│       │   └── responsive.css
-│       └── js/              # Modular Vanilla JS scripts
-│           ├── main.js
-│           ├── api.js
-│           ├── socket.js
-│           ├── timer.js
-│           ├── session.js
-│           ├── modal.js
-│           ├── notifications.js
-│           └── theme.js
-├── database/                # PostgreSQL / Supabase schema, migrations & initializer
-│   ├── schema.sql
-│   ├── init_db.py
-│   └── migrations/
-│       ├── 004_add_focus_tracker_fields.sql
-│       ├── 005_add_users_and_history.sql
-│       └── 006_default_auto_start_true.sql
-├── tests/                   # Automated Pytest & E2E test scripts
-│   ├── test_models.py
-│   ├── test_sessions.py
-│   ├── test_timer.py
-│   ├── test_routes.py
-│   ├── test_sockets.py
-│   ├── test_phase2_pomodoro_cycle.py
-│   ├── test_phase3_multi_participant.py
-│   ├── test_phase4_focus_tracker.py
-│   ├── test_phase5_auth_and_history.py
-│   ├── test_bugfixes_regression.py
-│   ├── test_postgres_persistence.py
-│   └── test_e2e_two_browsers.py
-├── Dockerfile & docker-compose.yml
-├── Procfile & render.yaml
-├── requirements.txt & run.py
-├── .env.example & .gitignore
-└── README.md
+│       ├── css/
+│       │   ├── style.css                   # Dark/Light CSS theme tokens, typography, core color/border utilities
+│       │   ├── components.css              # Cards, timer ring, zen running mode styles, buttons, modals, toasts
+│       │   └── responsive.css              # Breakpoints for desktop, tablet, mobile portrait & landscape
+│       └── js/
+│           ├── theme.js                    # Light/dark toggle & `localStorage` persistence
+│           ├── notifications.js            # HTML escaping, Web Audio API tone synthesis, deduplicated Bootstrap toasts
+│           ├── api.js                      # Fetch wrapper with automatic CSRF header injection & auth/session/user methods
+│           ├── socket.js                   # Socket.IO client setup, reconnection & connection status pill
+│           ├── timer.js                    # 60fps client timer loop, SVG ring progress, zen mode toggle, completion trigger
+│           ├── modal.js                    # Settings counters/submit, Invite modal & clipboard copy actions
+│           ├── session.js                  # Session lifecycle, participant cards, auth nav & SocketIO event bindings
+│           └── main.js                     # Landing page create/join form handling & URL error alerts
+│
+└── tests/
+    ├── test_models.py                      # Unit tests for Session, Participant, TimerState & SessionSettings
+    ├── test_sessions.py                    # Session creation, joining & slot recycling tests
+    ├── test_timer.py                       # Basic timer start/pause/mode/reset lifecycle tests
+    ├── test_routes.py                      # Landing, health & session REST endpoint tests
+    ├── test_sockets.py                     # Basic SocketIO join & timer start integration tests
+    ├── test_phase2_pomodoro_cycle.py       # Long break interval, auto-start, skip & multi-client sync tests
+    ├── test_phase3_multi_participant.py    # 5-participant capacity, 6th rejection, slot recycling & 5-client socket sync
+    ├── test_phase4_focus_tracker.py        # Cumulative focus tracker metrics & mid-run settings change tests
+    ├── test_phase5_auth_and_history.py     # Auth, CSRF protection, password hiding, cycle attribution & logout tests
+    ├── test_password_reset_and_production.py # Mobile login, email/SMS reset OTPs, lockout, SEO routes, headers & rate limits
+    ├── test_bugfixes_regression.py         # Duplicate `timer_complete` guard, SID clearing, >50 dashboard aggregation & zen UI checks
+    ├── test_postgres_persistence.py        # Live Supabase/PostgreSQL schema & CRUD check (or fallback check if DB unset)
+    └── test_e2e_two_browsers.py            # Live HTTP + two SocketIO client E2E verification script
 ```
 
 ---
 
-## Local Setup & Quick Start
+## How to Start Locally
 
 ### 1. Prerequisites
-- Python 3.10+ installed
+- **Python 3.10+** installed (`python --version`)
+- *(Optional)* A **Supabase PostgreSQL** project if you want persistent database storage locally (otherwise FocusSync automatically uses In-Memory storage in local dev).
 
 ### 2. Install Dependencies
 ```bash
 pip install -r requirements.txt
 ```
 
-### 3. Run Application
+### 3. Configure Environment (Optional for Local Dev)
+Copy `.env.example` to `.env`:
+```bash
+# Windows PowerShell
+Copy-Item .env.example .env
+
+# macOS / Linux
+cp .env.example .env
+```
+- Leave `DATABASE_HOST` empty and set `FLASK_DEBUG=True` to run immediately with the in-memory store.
+- Or fill in your Supabase PostgreSQL credentials (`DATABASE_HOST`, `DATABASE_PORT=5432`, `DATABASE_USER`, `DATABASE_PASSWORD`, `DATABASE_NAME=postgres`, `DATABASE_SSLMODE=require`).
+
+### 4. Start the Server
 ```bash
 python run.py
 ```
 
-### 4. Open in Browser
-- **Application URL**: `http://localhost:5000`
-- **Healthcheck Endpoint**: `http://localhost:5000/api/health`
+### 5. Open in Browser
+- **App URL**: `http://localhost:5000`
+- **Healthcheck**: `http://localhost:5000/api/health`
 
 ---
 
-## Real-Time Notifications & Sound System
+## How to Run with Docker
 
-FocusSync includes a real-time notification engine with Web Audio API sound synthesis:
-
-- **Server-Authoritative Events**:
-  - `timer_started_notification`: Sent when Focus, Short Break, or Long Break starts.
-  - `timer_completed_notification`: Sent when a timer finishes.
-  - `participant_joined`: Sent to session (`include_self=False`) when User 2 joins (`"[USERNAME] joined the focus session"`).
-  - `participant_left`: Sent to remaining participant when a participant leaves (`"[USERNAME] left the focus session"`).
-- **Audio Synthesis**: Web Audio API generates double rising chimes, ascending notes, and soft pings without relying on external MP3 URLs.
-- **Autoplay Handling**: Unlocks `AudioContext` automatically on the user's first interaction.
-- **Event Deduplication**: Clients track `event_id`s in a Set to guarantee each notification is rendered exactly once.
-- **Per-User Sound Preference**: Sound toggle setting operates per user browser locally.
-
----
-
-## Database Setup & In-Memory Fallback
-
-FocusSync supports two database modes:
-
-1. **PostgreSQL / Supabase (Production Mode)**:
-   - Connects using `psycopg3` (`psycopg[binary]`).
-   - Tables (`sessions`, `participants`, `timers`, `settings`) initialized safely via `database/init_db.py` using `database/schema.sql`.
-   - Requires `DATABASE_SSLMODE=require` for Supabase connections.
-   - **Production Safety Guarantee**: If `DATABASE_HOST` is specified when `FLASK_DEBUG=False`, connection failures will log a critical error and throw an exception to prevent silent data loss.
-
-2. **In-Memory Fallback (Local Development Mode)**:
-   - Activated automatically when `DATABASE_HOST` is omitted or empty in local development mode (`FLASK_DEBUG=True`).
-   - Thread-safe dictionary store using `threading.RLock()`.
-   - Logs database mode clearly on startup:
-     ```
-     Database Mode: In-Memory Fallback (Thread-Safe)
-     ```
-
----
-
-## Cloud & Render Deployment
-
-FocusSync is pre-configured for public deployment on Render and Supabase PostgreSQL:
-
-### Deploying on Render + Supabase:
-1. Create a PostgreSQL Database project on [Supabase](https://supabase.com).
-2. Note your Supabase connection parameters (Host, Database, User, Password, Port 5432).
-3. Create a **Render Web Service** connected to repository `https://github.com/Dipali-Patil-11/FocusSync-Real-Time-Collaborative-Pomodoro.git`.
-4. Build Command: `pip install -r requirements.txt`
-5. Start Command: `python run.py`
-6. Health Check Path: `/api/health`
-7. Configure Environment Variables in Render:
-   - `DATABASE_HOST`: `<your-supabase-db-host>`
-   - `DATABASE_PORT`: `5432`
-   - `DATABASE_USER`: `postgres`
-   - `DATABASE_PASSWORD`: `<your-supabase-db-password>`
-   - `DATABASE_NAME`: `postgres`
-   - `DATABASE_SSLMODE`: `require`
-   - `SECRET_KEY`: `<your-random-secret-key>`
-   - `SOCKETIO_CORS_ORIGINS`: `*` (or your Render service domain)
-
-The repository includes `render.yaml` for blueprint deployments and `Procfile` for platform execution.
-
----
-
-## Docker & Container Instructions
-
-To build and run the web application container locally:
+Requires **Docker Desktop** (or Docker Engine + Compose) running:
 
 ```bash
 docker compose up --build
 ```
 
-Services started:
-- `web`: Flask-SocketIO app on port `5000`
+This starts:
+- `db`: `postgres:15-alpine` on port `5432`, automatically initialized with `database/schema.sql`.
+- `web`: Flask-SocketIO app served by Gunicorn on `http://localhost:5000`.
+
+---
+
+## How to Deploy to Production (Render + Supabase + SEO)
+
+1. **Database (Supabase)**:
+   - Create a PostgreSQL project on [Supabase](https://supabase.com) and copy your connection details (Host, Port `5432`, User, Password, Database `postgres`).
+   - On first boot, `database/init_db.py` automatically runs `database/schema.sql` to create/upgrade all tables.
+2. **Web Hosting (Render)**:
+   - Connect this GitHub repository to a **Render Web Service** (or use `render.yaml` Blueprint).
+   - **Build Command**: `pip install -r requirements.txt`
+   - **Start Command**: `gunicorn --worker-class gthread --workers 1 --threads 16 --timeout 120 --bind 0.0.0.0:$PORT run:app`
+   - **Health Check Path**: `/api/health`
+   - *Keep `--workers 1`* so all WebSocket clients share the same Socket.IO room state and active focus-run attribution.
+3. **Required Production Environment Variables**:
+   - `FLASK_DEBUG=False`
+   - `SECRET_KEY=<long-random-secret>`
+   - `SESSION_COOKIE_SECURE=true`
+   - `PUBLIC_BASE_URL=https://your-custom-domain.com`
+   - `SOCKETIO_CORS_ORIGINS=https://your-custom-domain.com` (or `*` during initial testing)
+   - `DATABASE_HOST`, `DATABASE_PORT=5432`, `DATABASE_USER`, `DATABASE_PASSWORD`, `DATABASE_NAME=postgres`, `DATABASE_SSLMODE=require`
+   - **For Email Password Reset**: `SMTP_HOST`, `SMTP_PORT=587`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_USE_TLS=True`
+   - **For Mobile SMS Password Reset**: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER`
+4. **Google Ranking & Custom Domain Setup**:
+   - Attach your custom domain in Render (and optionally put **Cloudflare** in front for global CDN & WebSocket proxying).
+   - Verify your domain in **Google Search Console** and submit `https://your-custom-domain.com/sitemap.xml`.
 
 ---
 
 ## API Endpoints & Socket.IO Events
 
-### REST API Endpoints
-- `GET /api/health`: Healthcheck & database status (`Supabase PostgreSQL` or `In-Memory Fallback`)
-- `POST /api/auth/register`: Register a new user account
-- `POST /api/auth/login`: Authenticate with username/email & password
-- `POST /api/auth/logout`: Log out current user
-- `GET /api/auth/me`: Return authenticated user & CSRF token
-- `GET /api/user/dashboard`: Fetch personal focus summary & recent sessions
-- `GET /api/user/history`: Fetch paginated session history (`limit`, `offset`)
-- `POST /api/sessions/create`: Create a new session with username
-- `POST /api/sessions/join`: Join an existing session code with username
-- `GET /api/sessions/<code>`: Fetch current session state and participant metadata
+### HTTP & REST Endpoints
+- **Pages & SEO**:
+  - `GET /` — Landing page
+  - `GET /session/<code>` — Active collaborative Pomodoro workspace
+  - `GET /dashboard` — Personal focus dashboard (authenticated)
+  - `GET /history` — Paginated user session history (authenticated)
+  - `GET /robots.txt` & `GET /sitemap.xml` — Search engine crawler directives
+- **Health**:
+  - `GET /api/health` — Service status & active database mode
+- **Authentication & Password Reset**:
+  - `POST /api/auth/register` — Register with `username`, `email`, `password`, optional `phone_number`
+  - `POST /api/auth/login` — Login with `username`, `email`, or `phone_number` + `password`
+  - `POST /api/auth/logout` — Log out and clear active session attribution
+  - `GET /api/auth/me` — Fetch current user & CSRF token
+  - `POST /api/auth/forgot-password` — Request 6-digit reset OTP via Email or Mobile SMS
+  - `POST /api/auth/reset-password` — Verify OTP and set a new password
+- **User Stats & Sessions**:
+  - `GET /api/user/dashboard` — Aggregate stats + 5 recent sessions
+  - `GET /api/user/history?limit=20&offset=0` — Paginated history entries
+  - `POST /api/sessions/create` — Create a new session
+  - `POST /api/sessions/join` — Join an existing session (max 5 participants)
+  - `GET /api/sessions/<code>` — Fetch current session state
 
 ### Socket.IO Events
-- **Client -> Server**: `join_session`, `leave_session`, `request_sync`, `timer_start`, `timer_pause`, `timer_resume`, `timer_reset`, `timer_skip`, `timer_change_mode`, `settings_updated`
-- **Server -> Client / Session Broadcast**: `session_state`, `participant_joined`, `participant_left`, `presence_update`, `timer_start`, `timer_pause`, `timer_resume`, `timer_reset`, `timer_skip`, `timer_mode_changed`, `timer_started_notification`, `timer_completed_notification`, `settings_updated`, `session_capacity_reached`, `session_error`
+- **Client → Server**: `join_session`, `leave_session`, `request_sync`, `timer_start`, `timer_pause`, `timer_resume`, `timer_reset`, `timer_skip`, `timer_change_mode`, `timer_complete`, `settings_updated`
+- **Server → Client / Broadcast**: `session_state`, `participant_joined`, `participant_left`, `presence_update`, `timer_start`, `timer_pause`, `timer_resume`, `timer_reset`, `timer_skip`, `timer_mode_changed`, `timer_started_notification`, `timer_completed_notification`, `settings_updated`, `session_capacity_reached`, `session_error`
 
 ---
 
-## Automated & End-to-End Testing
+## Automated Testing
 
-### 1. Run Unit & Integration Tests (`pytest`)
+### 1. Full Pytest Suite (56 Tests)
 ```bash
 python -m pytest -v
 ```
 
-### 2. Run Real Two-Browser End-to-End Test
-Ensure the server is running on `http://localhost:5000`, then run:
-
+### 2. Live Two-Browser Socket E2E Script
+Start the server in Terminal 1 (`python run.py`), then run in Terminal 2:
 ```bash
 python tests/test_e2e_two_browsers.py
 ```
 
-Tests verified:
-- [OK] Server health check
-- [OK] Session creation & socket connection (Browser 1)
-- [OK] Session joining & self-exclusion (Browser 2)
-- [OK] Focus, Short Break, and Long Break start notifications
-- [OK] Timer completion notification
-- [OK] Leave notification
-- [OK] 3rd user session capacity reached rejection
-
----
-
-## Environment Variables
-
-Copy `.env.example` to `.env` to configure environment parameters:
-
-```env
-PORT=5000
-FLASK_DEBUG=False
-SECRET_KEY=focussync-secret-key-super-secure-2026
-SOCKETIO_CORS_ORIGINS=*
-
-# PostgreSQL / Supabase Database Configuration
-DATABASE_HOST=aws-0-us-east-1.pooler.supabase.com
-DATABASE_PORT=5432
-DATABASE_USER=postgres.projectref
-DATABASE_PASSWORD=your_supabase_password
-DATABASE_NAME=postgres
-DATABASE_SSLMODE=require
+### 3. Live PostgreSQL / Supabase Persistence Check
+With `DATABASE_*` configured in `.env`:
+```bash
+python tests/test_postgres_persistence.py
 ```
 
 ---
 
-## Known Limitations
+## Environment Variables Reference
 
-- Maximum session capacity is capped at **5 participants** by design. Additional participants will be rejected with a `session_capacity_reached` status message.
+See [.env.example](.env.example) for the full template:
+
+```env
+PORT=5000
+FLASK_DEBUG=True
+SECRET_KEY=
+PUBLIC_BASE_URL=
+SESSION_COOKIE_SECURE=False
+SOCKETIO_CORS_ORIGINS=*
+
+# PostgreSQL / Supabase Database Configuration
+DATABASE_HOST=
+DATABASE_PORT=5432
+DATABASE_USER=
+DATABASE_PASSWORD=
+DATABASE_NAME=postgres
+DATABASE_SSLMODE=require
+
+# Optional Email (SMTP) for Forgot Password
+SMTP_HOST=
+SMTP_PORT=587
+SMTP_USER=
+SMTP_PASSWORD=
+SMTP_FROM=
+SMTP_USE_TLS=True
+
+# Optional Mobile SMS (Twilio) for Forgot Password
+TWILIO_ACCOUNT_SID=
+TWILIO_AUTH_TOKEN=
+TWILIO_FROM_NUMBER=
+```

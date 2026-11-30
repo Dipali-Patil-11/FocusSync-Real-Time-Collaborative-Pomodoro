@@ -1,6 +1,7 @@
 import secrets
 from flask import Blueprint, jsonify, request, session, current_app
 from app.utilities.db import get_repository, get_db_mode
+from app.utilities.rate_limiter import limit_requests
 from app.services.session_service import SessionService
 from app.services.auth_service import AuthService
 from app.services.history_service import HistoryService
@@ -33,7 +34,13 @@ def check_csrf():
 @api_bp.after_request
 def set_csrf_cookie(response):
     token = get_csrf_token()
-    response.set_cookie('csrf_token', token, httponly=False, samesite='Lax')
+    response.set_cookie(
+        'csrf_token',
+        token,
+        httponly=False,
+        samesite='Lax',
+        secure=request.is_secure
+    )
     return response
 
 @api_bp.route('/health', methods=['GET'])
@@ -46,15 +53,19 @@ def health():
 
 # AUTH ENDPOINTS
 @api_bp.route('/auth/register', methods=['POST'])
+@limit_requests(max_requests=10, window_seconds=60, scope='auth_register')
 def register():
     data = request.get_json() or {}
     username = data.get('username')
     email = data.get('email')
     password = data.get('password')
+    phone_number = data.get('phone_number')
 
     repo = get_repository()
     auth_service = AuthService(repo)
-    success, message, user = auth_service.register_user(username, email, password)
+    success, message, user = auth_service.register_user(
+        username, email, password, phone_number=phone_number
+    )
 
     if not success:
         return jsonify({"success": False, "message": message}), 400
@@ -69,9 +80,10 @@ def register():
     }), 201
 
 @api_bp.route('/auth/login', methods=['POST'])
+@limit_requests(max_requests=15, window_seconds=60, scope='auth_login')
 def login():
     data = request.get_json() or {}
-    username_or_email = data.get('username_or_email') or data.get('username') or data.get('email')
+    username_or_email = data.get('username_or_email') or data.get('username') or data.get('email') or data.get('phone_number')
     password = data.get('password')
 
     repo = get_repository()
@@ -89,6 +101,39 @@ def login():
             "user": user.to_dict()
         }
     }), 200
+
+@api_bp.route('/auth/forgot-password', methods=['POST'])
+@limit_requests(max_requests=5, window_seconds=60, scope='auth_forgot_password')
+def forgot_password():
+    data = request.get_json() or {}
+    identifier = data.get('identifier') or data.get('email') or data.get('phone_number')
+    channel = data.get('channel', 'auto')
+
+    repo = get_repository()
+    auth_service = AuthService(repo)
+    valid_input, message, _ = auth_service.request_password_reset(identifier, channel=channel)
+
+    if not valid_input:
+        return jsonify({"success": False, "message": message}), 400
+
+    return jsonify({"success": True, "message": message}), 200
+
+@api_bp.route('/auth/reset-password', methods=['POST'])
+@limit_requests(max_requests=10, window_seconds=60, scope='auth_reset_password')
+def reset_password():
+    data = request.get_json() or {}
+    identifier = data.get('identifier') or data.get('email') or data.get('phone_number')
+    code = data.get('code')
+    new_password = data.get('new_password')
+
+    repo = get_repository()
+    auth_service = AuthService(repo)
+    success, message = auth_service.reset_password(identifier, code, new_password)
+
+    if not success:
+        return jsonify({"success": False, "message": message}), 400
+
+    return jsonify({"success": True, "message": message}), 200
 
 @api_bp.route('/auth/logout', methods=['POST'])
 def logout():
@@ -179,6 +224,7 @@ def get_user_dashboard():
 
 # SESSIONS ENDPOINTS
 @api_bp.route('/sessions/create', methods=['POST'])
+@limit_requests(max_requests=20, window_seconds=60, scope='sessions_create')
 def create_session():
     data = request.get_json() or {}
     username = data.get('username')
@@ -194,6 +240,7 @@ def create_session():
     return jsonify({"success": True, "message": message, "data": result}), 201
 
 @api_bp.route('/sessions/join', methods=['POST'])
+@limit_requests(max_requests=30, window_seconds=60, scope='sessions_join')
 def join_session():
     data = request.get_json() or {}
     session_code = data.get('session_code')
