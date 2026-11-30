@@ -1,5 +1,7 @@
 # FocusSync — Real-Time Collaborative Pomodoro Platform
 
+Built by **Dipali Patil**.
+
 FocusSync is a production-ready, real-time collaborative Pomodoro timer built for up to **5 simultaneous participants** per session. Participants on different devices and networks share one server-authoritative Pomodoro timer with instant Socket.IO synchronization, automatic break transitions, distraction-free running mode, real-time focus progress tracking, optional user accounts with personal dashboard/history, email/SMS password recovery, and light/dark themes.
 
 ---
@@ -11,9 +13,11 @@ FocusSync is a production-ready, real-time collaborative Pomodoro timer built fo
 - **Where It Is Hosted**:
   - **Web Application Server**: **Render Web Service** (Python + Gunicorn `gthread` worker, configured via `render.yaml` and `Procfile`, health check at `/api/health`)
   - **Production Database**: **Supabase PostgreSQL** (PostgreSQL 15+ connected over TLS via `psycopg[binary]`, auto-initialized and upgraded on startup via `database/schema.sql`)
+  - **24/7 Keep-Alive (Free Tier)**: **UptimeRobot** HTTP monitor pinging `/api/health` every 5 minutes so the Render free instance stays awake without cold-start delays
+  - **Search Indexing**: **Google Search Console** verified via `GOOGLE_SITE_VERIFICATION` HTML meta tag with `/sitemap.xml` submitted
   - **Local / Development Storage**: Automatic thread-safe **In-Memory Fallback** (`MemoryRepository`) when `DATABASE_HOST` is omitted in local dev (`FLASK_DEBUG=True`)
 
-> **Hosting Note**: Render's free tier spins down services after inactivity (causing a brief `"APPLICATION LOADING / SERVICE WAKING UP"` cold-start screen). For always-on public production and best Google ranking, deploy on a paid always-on instance (e.g., Render Starter, Railway, or a Docker VPS behind Cloudflare) with a custom domain (`PUBLIC_BASE_URL`).
+> **Hosting Note**: Render's free tier spins down services after 15 minutes of inactivity (showing `"SERVICE WAKING UP"`). Keeping an **UptimeRobot** 5-minute monitor on `/api/health` (with only this service on the Render account) keeps it responsive 24/7 within Render's 750 free hours/month. For larger traffic, upgrade to an always-on plan or Docker VPS behind Cloudflare with a custom domain (`PUBLIC_BASE_URL`).
 
 ---
 
@@ -70,7 +74,7 @@ FocusSync is a production-ready, real-time collaborative Pomodoro timer built fo
 | **Database & Driver** | PostgreSQL 15+ (Supabase in production), Psycopg 3 (`psycopg[binary]`), Thread-Safe `MemoryRepository` fallback |
 | **Frontend UI** | HTML5 (Jinja2), Vanilla CSS3 (custom design tokens), Vanilla JavaScript, Bootstrap 5.3.2, Socket.IO JS Client 4.7.4, SVG Ring, Web Audio API |
 | **Email & SMS Reset Delivery** | Python `smtplib` (SMTP TLS email), Twilio REST API (`urllib.request`, no extra SDK required) |
-| **Containerization & Hosting** | Docker, Docker Compose (`postgres:15-alpine`), Render (`render.yaml`, `Procfile`), Supabase |
+| **Containerization & Hosting** | Docker, Docker Compose (`postgres:15-alpine`), Render (`render.yaml`, `Procfile`), Supabase, UptimeRobot, Google Search Console |
 | **Testing** | Pytest 8+, `requests`, `python-socketio` |
 
 ---
@@ -95,7 +99,7 @@ FocusSync/
 │
 ├── app/
 │   ├── __init__.py                         # Flask app factory, ProxyFix, DB init, blueprints, SocketIO & security headers
-│   ├── config.py                           # Loads env vars (DB, SECRET_KEY, cookies, SMTP, Twilio, CORS, defaults)
+│   ├── config.py                           # Loads env vars (DB, SECRET_KEY, cookies, SMTP, Twilio, CORS, SEO verification, defaults)
 │   │
 │   ├── models/
 │   │   ├── session.py                      # `Session` dataclass & 6-character `generate_session_code()`
@@ -136,7 +140,7 @@ FocusSync/
 │   │   └── validators.py                   # Input validators for username, email, mobile number, session code, durations
 │   │
 │   ├── templates/
-│   │   ├── base.html                       # Shared HTML shell, anti-flash theme boot, SEO/OG meta tags, CDN assets
+│   │   ├── base.html                       # Shared HTML shell, anti-flash theme boot, SEO/OG/Google verification meta tags, CDN assets
 │   │   ├── index.html                      # Landing page (Create/Join session, Login/Register/Forgot Password modals, FAQ, JSON-LD)
 │   │   ├── session.html                    # Active session workspace (Timer ring, Focus Progress, Participants, Settings & Invite modals)
 │   │   ├── dashboard.html                  # Authenticated user focus metrics & recent sessions summary
@@ -238,14 +242,18 @@ This starts:
    - `FLASK_DEBUG=False`
    - `SECRET_KEY=<long-random-secret>`
    - `SESSION_COOKIE_SECURE=true`
-   - `PUBLIC_BASE_URL=https://your-custom-domain.com`
-   - `SOCKETIO_CORS_ORIGINS=https://your-custom-domain.com` (or `*` during initial testing)
+   - `PUBLIC_BASE_URL=https://focussync-real-time-collaborative.onrender.com` *(or your custom domain)*
+   - `SOCKETIO_CORS_ORIGINS=*` *(or your production origin)*
+   - `GOOGLE_SITE_VERIFICATION=<html-tag-content-token-from-google-search-console>` *(optional, for Search Console verification)*
    - `DATABASE_HOST`, `DATABASE_PORT=5432`, `DATABASE_USER`, `DATABASE_PASSWORD`, `DATABASE_NAME=postgres`, `DATABASE_SSLMODE=require`
    - **For Email Password Reset**: `SMTP_HOST`, `SMTP_PORT=587`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_USE_TLS=True`
    - **For Mobile SMS Password Reset**: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER`
-4. **Google Ranking & Custom Domain Setup**:
-   - Attach your custom domain in Render (and optionally put **Cloudflare** in front for global CDN & WebSocket proxying).
-   - Verify your domain in **Google Search Console** and submit `https://your-custom-domain.com/sitemap.xml`.
+4. **24/7 Keep-Alive (Free Tier)**:
+   - Add an **UptimeRobot** HTTP(s) monitor pointing to `https://focussync-real-time-collaborative.onrender.com/api/health` every **5 minutes** to prevent Render free-tier sleep.
+5. **Google Search Console Verification & Indexing**:
+   - Open Google Search Console → **Add Property** → **URL prefix** (`https://focussync-real-time-collaborative.onrender.com/`).
+   - Copy the token inside `content="..."` from the **HTML tag** option, set `GOOGLE_SITE_VERIFICATION` in Render, redeploy, and click **Verify**.
+   - Under **Sitemaps**, submit `sitemap.xml`, then run **URL Inspection → Request Indexing** on the homepage.
 
 ---
 
@@ -310,6 +318,7 @@ PORT=5000
 FLASK_DEBUG=True
 SECRET_KEY=
 PUBLIC_BASE_URL=
+GOOGLE_SITE_VERIFICATION=
 SESSION_COOKIE_SECURE=False
 SOCKETIO_CORS_ORIGINS=*
 
