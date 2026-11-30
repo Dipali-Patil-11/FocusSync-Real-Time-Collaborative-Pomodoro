@@ -8,6 +8,9 @@
     <!-- Meta tags for SEO & Social Sharing -->
     <meta name="description" content="{% block meta_description %}Share a synchronized Pomodoro timer with up to 5 participants in real-time. Collaborative focus sessions for productivity, study groups, and remote teams.{% endblock %}">
     {% block robots %}<meta name="robots" content="index, follow">{% endblock %}
+    {% if config.GOOGLE_SITE_VERIFICATION %}
+    <meta name="google-site-verification" content="{{ config.GOOGLE_SITE_VERIFICATION }}">
+    {% endif %}
     <link rel="canonical" href="{{ canonical_url or request.base_url }}">
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23FF6B00' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpolyline points='12 6 12 12 16 14'/%3E%3C/svg%3E">
 

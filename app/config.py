@@ -8,6 +8,7 @@ class Config:
     SECRET_KEY = os.environ.get('SECRET_KEY', DEFAULT_INSECURE_SECRET)
     DEBUG = os.environ.get('FLASK_DEBUG', 'False').lower() in ('true', '1', 't')
     PUBLIC_BASE_URL = os.environ.get('PUBLIC_BASE_URL', '')
+    GOOGLE_SITE_VERIFICATION = os.environ.get('GOOGLE_SITE_VERIFICATION', '')
 
     # Cookie security
     SESSION_COOKIE_HTTPONLY = True

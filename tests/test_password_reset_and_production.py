@@ -193,6 +193,12 @@ def test_seo_routes_security_headers_and_rate_limiting(app, client):
     assert landing.headers.get('X-Content-Type-Options') == 'nosniff'
     assert landing.headers.get('X-Frame-Options') == 'SAMEORIGIN'
 
+    # Optional Google Search Console verification tag renders when configured
+    app.config['GOOGLE_SITE_VERIFICATION'] = 'test-gsc-token-123'
+    landing_gsc = client.get('/')
+    assert b'name="google-site-verification" content="test-gsc-token-123"' in landing_gsc.data
+    app.config['GOOGLE_SITE_VERIFICATION'] = ''
+
     # Private pages marked noindex
     assert b'noindex, nofollow' in client.get('/dashboard').data
     assert b'noindex, nofollow' in client.get('/history').data
